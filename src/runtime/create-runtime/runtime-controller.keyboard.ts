@@ -53,6 +53,7 @@ export function attachRuntimeControllerKeyboardEvents(
     event.key?.length === 1 &&
     event.altKey &&
     !event.metaKey &&
+    !event.isComposing &&
     (options.isMacPlatform ? !event.ctrlKey : event.getModifierState?.("AltGraph"));
 
   // Windows composes a character from Alt+numpad digits and inserts it when Alt is released.
@@ -115,7 +116,12 @@ export function attachRuntimeControllerKeyboardEvents(
     return false;
   };
 
+  // Held keys the program saw go down, by event.code. Only these report a release: modifiers
+  // can change while a key is held, so the keyup alone cannot tell.
+  const sentKeyCodes = new Set<string>();
+
   const onKeyDown = (event: KeyboardEvent) => {
+    if (!event.repeat) sentKeyCodes.delete(event.code);
     if (isMacInputSourceShortcut(event)) {
       if (hasInputFocus()) ensureImeInputFocus();
       return;
@@ -149,11 +155,6 @@ export function attachRuntimeControllerKeyboardEvents(
         return;
       }
       event.preventDefault();
-      const seq = encodeKeyEvent(event);
-      if (seq) {
-        options.ptyInputRuntime.sendKeyInput(seq);
-      }
-      return;
     }
 
     const seq = encodeKeyEvent(event);
@@ -166,14 +167,14 @@ export function attachRuntimeControllerKeyboardEvents(
         });
       }
       event.preventDefault();
+      sentKeyCodes.add(event.code);
       options.ptyInputRuntime.sendKeyInput(seq);
     }
   };
 
   const onKeyUp = (event: KeyboardEvent) => {
-    if (isMacInputSourceShortcut(event)) return;
+    if (!sentKeyCodes.delete(event.code)) return;
     if ((getKittyFlags() & options.KITTY_FLAG_REPORT_EVENTS) === 0) return;
-    if (shouldSkipKeyEvent(event)) return;
     if (!hasInputFocus()) return;
     options.writeState({ isFocused: true });
     const nextShared = options.readState();

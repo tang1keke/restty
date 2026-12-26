@@ -79,12 +79,12 @@ export function deriveBaseLayoutCodepoint(event: KeyboardEvent): number {
 const NON_LATIN_LETTER = /^(?![\p{Script=Latin}\p{Script=Common}])[\p{L}\p{M}]$/u;
 
 /**
- * Key a Ctrl or Alt chord stands for. A letter of a non-Latin layout becomes
+ * Key a Ctrl, Alt or Meta chord stands for. A letter of a non-Latin layout becomes
  * the US character of its physical key; any other key is `event.key`.
  */
 export function deriveChordKey(event: KeyboardEvent): string {
   const key = event.key ?? "";
-  if (!event.ctrlKey && !event.altKey) return key;
+  if (!event.ctrlKey && !event.altKey && !event.metaKey) return key;
   if (!NON_LATIN_LETTER.test(key)) return key;
   const base = deriveBaseLayoutCodepoint(event);
   if (!base) return key;

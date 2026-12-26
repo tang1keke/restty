@@ -6,6 +6,7 @@ import type { RuntimeControllerSharedState } from "../src/runtime/create-runtime
 
 const KITTY_FLAG_DISAMBIGUATE = 1 << 0;
 const KITTY_FLAG_REPORT_EVENTS = 1 << 1;
+const KITTY_FLAG_REPORT_ALL = 1 << 3;
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -120,6 +121,9 @@ function createHarness(options: HarnessOptions = {}) {
     copies: () => copies,
     focusCanvas: () => {
       fakeDocument.activeElement = canvas;
+    },
+    focusElsewhere: () => {
+      fakeDocument.activeElement = { tagName: "INPUT" };
     },
     keydown: (init: KeyInit) => dispatchKey("keydown", init),
     keyup: (init: KeyInit) => dispatchKey("keyup", init),
@@ -239,7 +243,7 @@ test.each([
     ime: true,
     init: OPTION_B,
     plain: ["∫", "\x1b[98;3u"],
-    events: ["∫", "\x1b[98;3:2u"],
+    events: ["∫", "\x1b[98;3:2u", "\x1b[98;3:3u"],
   },
   {
     name: "Option",
@@ -288,6 +292,70 @@ test.each([
   harness.press({ key, code: key, ctrlKey: true });
   harness.input(inputType);
   expect(harness.sent).toEqual([expected]);
+});
+
+test("kitty mode releases a sent key after its modifier was released", () => {
+  const harness = createHarness({ kittyFlags: KITTY_FLAG_REPORT_EVENTS | KITTY_FLAG_REPORT_ALL });
+  const init = { key: "b", code: "KeyB", altKey: true };
+  harness.press(init);
+  harness.keyup({ ...init, altKey: false });
+  harness.keyup({ ...init, altKey: false });
+  expect(harness.sent).toEqual(["\x1b[98;3:1u", "\x1b[98;1:3u"]);
+});
+
+test.each([
+  ["copy", { key: "ㅊ", code: "KeyC", ctrlKey: true }, false],
+  ["paste", { key: "ㅍ", code: "KeyV", ctrlKey: true }, false],
+  ["copy", { key: "ㅊ", code: "KeyC", metaKey: true }, true],
+])("kitty mode sends nothing for a %s shortcut: %o", (_action, init, isMac) => {
+  const harness = createHarness({
+    isMac,
+    selection: true,
+    kittyFlags: KITTY_FLAG_DISAMBIGUATE | KITTY_FLAG_REPORT_EVENTS,
+  });
+  harness.keydown(init);
+  harness.keyup(init);
+  expect(harness.sent).toEqual([]);
+});
+
+test("kitty mode releases only keys the program saw go down", () => {
+  const harness = createHarness({
+    kittyFlags: KITTY_FLAG_DISAMBIGUATE | KITTY_FLAG_REPORT_EVENTS,
+  });
+  const init = { key: "ArrowUp", code: "ArrowUp" };
+  // Pressed and released around a focus change into the terminal.
+  harness.keyup(init);
+  expect(harness.sent).toEqual([]);
+  // Still held when the terminal got focus, so the program saw a repeat.
+  harness.keydown({ ...init, repeat: true });
+  harness.keyup(init);
+  expect(harness.sent).toEqual(["\x1b[1;1:2A", "\x1b[1;1:3A"]);
+});
+
+test("a key released after focus left the terminal sends no release", () => {
+  const harness = createHarness({
+    kittyFlags: KITTY_FLAG_DISAMBIGUATE | KITTY_FLAG_REPORT_EVENTS,
+  });
+  const init = { key: "ArrowUp", code: "ArrowUp" };
+  harness.keydown(init);
+  harness.focusElsewhere();
+  harness.keyup(init);
+  expect(harness.sent).toEqual(["\x1b[1;1:1A"]);
+});
+
+test("a composing key on the canvas is not sent as text", () => {
+  const harness = createHarness({ isMac: true, ime: false });
+  const event = harness.keydown({ ...OPTION_B, isComposing: true });
+  expect(event.defaultPrevented).toBe(false);
+  expect(harness.sent).toEqual([]);
+});
+
+test("Cmd+C and Cmd+V on a Hangul layout are clipboard shortcuts on macOS", () => {
+  const harness = createHarness({ isMac: true, selection: true });
+  expect(harness.keydown({ key: "ㅊ", code: "KeyC", metaKey: true }).defaultPrevented).toBe(true);
+  expect(harness.copies()).toBe(1);
+  expect(harness.keydown({ key: "ㅍ", code: "KeyV", metaKey: true }).defaultPrevented).toBe(false);
+  expect(harness.sent).toEqual([]);
 });
 
 test("Ctrl+C and Ctrl+V on a Hangul layout keep the clipboard shortcuts", () => {
