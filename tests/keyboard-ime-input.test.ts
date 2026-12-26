@@ -20,18 +20,19 @@ afterEach(() => {
   }
 });
 
-type HarnessOptions = { isMac?: boolean; kittyFlags?: number; selection?: boolean };
+type HarnessOptions = { isMac?: boolean; kittyFlags?: number; selection?: boolean; ime?: boolean };
 type KeyInit = Partial<KeyboardEvent> & { key: string; altGraph?: boolean };
 
 function createHarness(options: HarnessOptions = {}) {
-  const { isMac = false, kittyFlags = 0, selection = false } = options;
+  const { isMac = false, kittyFlags = 0, selection = false, ime = true } = options;
   const fakeWindow = new EventTarget();
   const imeInput = Object.assign(new EventTarget(), {
     tagName: "TEXTAREA",
     value: "",
     focus: () => {},
   }) as unknown as HTMLTextAreaElement;
-  const fakeDocument = { activeElement: imeInput as unknown };
+  const canvas = {} as HTMLCanvasElement;
+  const fakeDocument = { activeElement: (ime ? imeInput : canvas) as unknown };
   Object.defineProperty(globalThis, "window", { configurable: true, value: fakeWindow });
   Object.defineProperty(globalThis, "document", { configurable: true, value: fakeDocument });
 
@@ -40,7 +41,6 @@ function createHarness(options: HarnessOptions = {}) {
   const sendKeyInput = (text: string) => {
     sent.push(text);
   };
-  const canvas = {} as HTMLCanvasElement;
   const inputHandler = createInputHandler({ getKittyKeyboardFlags: () => kittyFlags });
   const imeState = { composing: false, preedit: "", selectionStart: 0, selectionEnd: 0 };
   const shared = {
@@ -53,7 +53,7 @@ function createHarness(options: HarnessOptions = {}) {
 
   attachRuntimeControllerKeyboardEvents({
     cleanupFns: [],
-    imeInput,
+    imeInput: ime ? imeInput : null,
     isMacPlatform: isMac,
     inputHandler,
     ptyInputRuntime: { sendKeyInput } as never,
@@ -226,6 +226,58 @@ test("kitty mode reports Alt+character press and release", () => {
   harness.press(init);
   harness.keyup(init);
   expect(harness.sent).toEqual(["\x1b[98;3:1u", "\x1b[98;3:3u"]);
+});
+
+const OPTION_B = { key: "∫", code: "KeyB", altKey: true, altGraph: true };
+const ALTGR_Q = { key: "@", code: "KeyQ", altGraph: true };
+const CTRL_ALT_Q = { ...ALTGR_Q, ctrlKey: true, altKey: true };
+// Press, repeat and release. The textarea takes a first press without Ctrl; the encoder gets the rest.
+test.each([
+  {
+    name: "Option",
+    isMac: true,
+    ime: true,
+    init: OPTION_B,
+    plain: ["∫", "\x1b[98;3u"],
+    events: ["∫", "\x1b[98;3:2u"],
+  },
+  {
+    name: "Option",
+    isMac: true,
+    ime: false,
+    init: OPTION_B,
+    plain: ["\x1b[98;3u", "\x1b[98;3u"],
+    events: ["\x1b[98;3:1u", "\x1b[98;3:2u", "\x1b[98;3:3u"],
+  },
+  { name: "AltGr", isMac: false, ime: true, init: ALTGR_Q, plain: ["@", "@"], events: ["@", "@"] },
+  { name: "AltGr", isMac: false, ime: false, init: ALTGR_Q, plain: ["@", "@"], events: ["@", "@"] },
+  {
+    name: "AltGr as Ctrl+Alt",
+    isMac: false,
+    ime: true,
+    init: CTRL_ALT_Q,
+    plain: ["\x1b[113;7u", "\x1b[113;7u"],
+    events: ["\x1b[113;7:1u", "\x1b[113;7:2u", "\x1b[113;7:3u"],
+  },
+  {
+    name: "AltGr as Ctrl+Alt",
+    isMac: false,
+    ime: false,
+    init: CTRL_ALT_Q,
+    plain: ["\x1b[113;7u", "\x1b[113;7u"],
+    events: ["\x1b[113;7:1u", "\x1b[113;7:2u", "\x1b[113;7:3u"],
+  },
+])("kitty mode encodes $name (textarea: $ime)", ({ isMac, ime, init, plain, events }) => {
+  for (const [kittyFlags, expected] of [
+    [KITTY_FLAG_DISAMBIGUATE, plain],
+    [KITTY_FLAG_DISAMBIGUATE | KITTY_FLAG_REPORT_EVENTS, events],
+  ] as const) {
+    const harness = createHarness({ isMac, ime, kittyFlags });
+    harness.press(init);
+    harness.press({ ...init, repeat: true });
+    harness.keyup(init);
+    expect(harness.sent).toEqual([...expected]);
+  }
 });
 
 test.each([

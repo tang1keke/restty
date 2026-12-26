@@ -63,10 +63,16 @@ export function attachRuntimeControllerKeyboardEvents(
     /^Numpad\d$/.test(event.code) &&
     /^\d$/.test(event.key);
 
-  const encodeKeyEvent = (event: KeyboardEvent) => {
-    if (!isAltComposedText(event)) return options.inputHandler.encodeKeyEvent(event);
-    return event.type === "keyup" ? "" : event.key;
+  const getKittyFlags = () => {
+    const { wasm, wasmHandle } = options.readState();
+    return wasm && wasmHandle ? wasm.getKittyKeyboardFlags(wasmHandle) : 0;
   };
+
+  // The Kitty encoding reports composed keys itself, including repeats and releases.
+  const encodeKeyEvent = (event: KeyboardEvent) =>
+    getKittyFlags() === 0 && isAltComposedText(event)
+      ? event.key
+      : options.inputHandler.encodeKeyEvent(event);
 
   const shouldSkipKeyEvent = (event: KeyboardEvent) => {
     const imeActive =
@@ -81,19 +87,26 @@ export function attachRuntimeControllerKeyboardEvents(
     ) {
       return true;
     }
-    const isTextInput =
-      !event.repeat &&
-      (isAltComposedText(event) ||
-        isAltNumpadDigit(event) ||
-        (event.key?.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey));
     if (target === options.imeInput) {
       if (options.interaction.imeState.composing || event.isComposing) return true;
-      if (isTextInput) return true;
+      if (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        event.key.length === 1 &&
+        !event.repeat &&
+        (!event.altKey || isAltComposedText(event) || isAltNumpadDigit(event))
+      ) {
+        return true;
+      }
     }
     if (
       options.imeInput &&
       imeActive &&
-      isTextInput &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      event.key.length === 1 &&
+      !event.repeat &&
       !event.isComposing &&
       !options.interaction.imeState.composing
     ) {
@@ -159,14 +172,7 @@ export function attachRuntimeControllerKeyboardEvents(
 
   const onKeyUp = (event: KeyboardEvent) => {
     if (isMacInputSourceShortcut(event)) return;
-    const shared = options.readState();
-    if (!shared.wasm || !shared.wasmHandle) return;
-    if (
-      (shared.wasm.getKittyKeyboardFlags(shared.wasmHandle) & options.KITTY_FLAG_REPORT_EVENTS) ===
-      0
-    ) {
-      return;
-    }
+    if ((getKittyFlags() & options.KITTY_FLAG_REPORT_EVENTS) === 0) return;
     if (shouldSkipKeyEvent(event)) return;
     if (!hasInputFocus()) return;
     options.writeState({ isFocused: true });
