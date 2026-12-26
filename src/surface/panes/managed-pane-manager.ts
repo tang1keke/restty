@@ -1,6 +1,7 @@
 import { type ResttyPaneManager } from "./types";
 import { createResttyPaneManager } from "./manager";
 import { createManagedPane } from "./managed-pane-create";
+import { focusPane } from "./pane-interactions";
 import { resolveManagedPaneContextMenu, resolveManagedPaneShortcuts } from "./managed-pane-options";
 import { getDefaultResttyRuntimeSession } from "../../runtime/core/session";
 import type { PaneSearchUiController } from "../search-ui";
@@ -61,11 +62,7 @@ export function createResttyManagedPaneManager(
       });
       const pane: ResttyManagedPane = {
         ...managedPane,
-        // The IME input takes focus directly, so no canvas focus event marks the pane.
-        focus: () => {
-          managedPane.focus();
-          manager.markPaneFocused(id);
-        },
+        focus: () => focusPane(managedPane, manager.markPaneFocused),
       };
       searchUiController.registerPane(pane);
 

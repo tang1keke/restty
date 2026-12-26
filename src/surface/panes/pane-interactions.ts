@@ -5,6 +5,21 @@ import type {
   ResttyPaneManager,
 } from "./types";
 
+/** Whether the pane's focus target or IME input is the active element. */
+function paneHasDomFocus(pane: ResttyPaneDefinition): boolean {
+  const active = document.activeElement;
+  return active !== null && (active === pane.focusTarget || active === pane.imeInput);
+}
+
+/** Focus a pane and mark it, also when it already has DOM focus and no focus event follows. */
+export function focusPane(
+  pane: ResttyPaneDefinition & { focus: () => void },
+  markPaneFocused: (id: number) => void,
+): void {
+  pane.focus();
+  if (paneHasDomFocus(pane)) markPaneFocused(pane.id);
+}
+
 export function createPaneInteractions<TPane extends ResttyPaneDefinition>(options: {
   contextMenu: ResttyPaneContextMenuOptions<TPane> | null | undefined;
   contextMenuController: PaneContextMenuController<TPane> | null;
@@ -25,14 +40,24 @@ export function createPaneInteractions<TPane extends ResttyPaneDefinition>(optio
       container.removeEventListener("pointerdown", onPointerDown);
     });
 
-    const focusTarget = pane.focusTarget;
-    if (focusTarget) {
-      const onFocus = () => {
-        options.markPaneFocused(id);
-      };
-      focusTarget.addEventListener("focus", onFocus);
+    const { focusTarget, imeInput } = pane;
+    let leftWithWindow = false;
+    const onBlur = () => {
+      // The active element only stays in place when the whole window loses focus.
+      leftWithWindow = paneHasDomFocus(pane);
+    };
+    const onFocus = (event: FocusEvent) => {
+      const returning = leftWithWindow && event.relatedTarget === null;
+      leftWithWindow = false;
+      if (!returning) options.markPaneFocused(id);
+    };
+    for (const target of [focusTarget, imeInput]) {
+      if (!target) continue;
+      target.addEventListener("focus", onFocus);
+      target.addEventListener("blur", onBlur);
       cleanupFns.push(() => {
-        focusTarget.removeEventListener("focus", onFocus);
+        target.removeEventListener("focus", onFocus);
+        target.removeEventListener("blur", onBlur);
       });
     }
 

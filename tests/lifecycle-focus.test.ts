@@ -3,7 +3,6 @@ import { createLifecycleCanvasHandlers } from "../src/runtime/create-runtime/lif
 
 type FakeDoc = {
   activeElement: unknown;
-  hasFocus?: () => boolean;
 };
 
 class FakeFocusable {
@@ -26,9 +25,9 @@ class FakeFocusable {
     if (this.doc.activeElement === this || !this.focusPredicate(this.focusCalls)) return;
     const previous = this.doc.activeElement;
     this.doc.activeElement = null;
-    if (previous instanceof FakeFocusable) previous.emit("blur");
+    if (previous instanceof FakeFocusable) previous.emit("blur", this);
     this.doc.activeElement = this;
-    this.emit("focus");
+    this.emit("focus", previous);
   }
 
   blur(): void {
@@ -38,25 +37,26 @@ class FakeFocusable {
     }
   }
 
-  private listeners = new Map<string, Set<() => void>>();
+  private listeners = new Map<string, Set<(event: FocusEvent) => void>>();
 
-  addEventListener(type: string, listener: () => void): void {
+  addEventListener(type: string, listener: (event: FocusEvent) => void): void {
     const set = this.listeners.get(type) ?? new Set();
     set.add(listener);
     this.listeners.set(type, set);
   }
 
-  removeEventListener(type: string, listener: () => void): void {
+  removeEventListener(type: string, listener: (event: FocusEvent) => void): void {
     this.listeners.get(type)?.delete(listener);
   }
 
-  emit(type: string): void {
-    for (const listener of this.listeners.get(type) ?? []) listener();
+  emit(type: string, relatedTarget: unknown = null): void {
+    const event = { type, target: this, relatedTarget } as unknown as FocusEvent;
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 }
 
 function withFakeDocument(run: (doc: FakeDoc) => void): void {
-  const fakeDocument: FakeDoc = { activeElement: null, hasFocus: () => true };
+  const fakeDocument: FakeDoc = { activeElement: null };
   const originalDocument = globalThis.document;
   globalThis.document = fakeDocument as unknown as Document;
   try {
@@ -68,9 +68,10 @@ function withFakeDocument(run: (doc: FakeDoc) => void): void {
 
 function createFocusHarness(canvas: FakeFocusable, imeInput: FakeFocusable | null) {
   const sent: string[] = [];
+  const cleanupCanvasFns: Array<() => void> = [];
   const handlers = createLifecycleCanvasHandlers({
     attachCanvasEvents: true,
-    cleanupCanvasFns: [],
+    cleanupCanvasFns,
     getCanvas: () => canvas as unknown as HTMLCanvasElement,
     imeInput: imeInput as unknown as HTMLTextAreaElement | null,
     getInputHandler: () => ({ isFocusReporting: () => true }),
@@ -82,7 +83,7 @@ function createFocusHarness(canvas: FakeFocusable, imeInput: FakeFocusable | nul
     resetLastRenderTime: () => {},
   } as never);
   handlers.bindFocusEvents();
-  return { handlers, sent };
+  return { handlers, sent, cleanupCanvasFns };
 }
 
 test("focusTypingInput retries IME focus when first focus attempt is ignored", () => {
@@ -129,6 +130,7 @@ test("focusing again during a composition does not blur the IME input", () => {
     const imeInput = new FakeFocusable(doc);
     const { handlers, sent } = createFocusHarness(canvas, imeInput);
     imeInput.focus();
+    sent.length = 0;
     let blurs = 0;
     imeInput.addEventListener("blur", () => {
       blurs += 1;
@@ -145,44 +147,47 @@ test("focusing again during a composition does not blur the IME input", () => {
   });
 });
 
-test("focusing the IME input directly still reports terminal focus", () => {
+test("the terminal reports one focus in and one focus out for its canvas and IME input", () => {
   withFakeDocument((doc) => {
     const canvas = new FakeFocusable(doc);
     const imeInput = new FakeFocusable(doc);
-    const { handlers, sent } = createFocusHarness(canvas, imeInput);
+    const other = new FakeFocusable(doc);
+    const { handlers, sent, cleanupCanvasFns } = createFocusHarness(canvas, imeInput);
 
-    handlers.focus();
+    for (const enter of [() => handlers.focus(), () => canvas.focus()]) {
+      other.focus();
+      sent.length = 0;
+      enter();
+      expect(doc.activeElement).toBe(imeInput);
+      expect(sent).toEqual(["\x1b[I"]);
 
-    expect(doc.activeElement).toBe(imeInput);
-    expect(canvas.focusCalls).toBe(0);
-    expect(sent).toEqual(["\x1b[I"]);
-  });
-});
+      canvas.focus();
+      expect(doc.activeElement).toBe(imeInput);
+      expect(sent).toEqual(["\x1b[I"]);
 
-test("focusing the IME input in an unfocused window does not report terminal focus", () => {
-  withFakeDocument((doc) => {
-    doc.hasFocus = () => false;
-    const canvas = new FakeFocusable(doc);
-    const imeInput = new FakeFocusable(doc);
-    const { handlers, sent } = createFocusHarness(canvas, imeInput);
+      other.focus();
+      expect(sent).toEqual(["\x1b[I", "\x1b[O"]);
+    }
 
-    handlers.focus();
-
-    expect(doc.activeElement).toBe(imeInput);
+    for (const cleanup of cleanupCanvasFns) cleanup();
+    sent.length = 0;
+    imeInput.focus();
     expect(sent).toEqual([]);
   });
 });
 
-test("canvas focus moves to the IME input and reports focus gained once", () => {
+test("window blur and return report focus out and in", () => {
   withFakeDocument((doc) => {
-    const canvas = new FakeFocusable(doc);
     const imeInput = new FakeFocusable(doc);
-    const { sent } = createFocusHarness(canvas, imeInput);
+    const { sent } = createFocusHarness(new FakeFocusable(doc), imeInput);
+    imeInput.focus();
+    sent.length = 0;
 
-    canvas.focus();
+    // The input stays document.activeElement while the window is inactive.
+    imeInput.emit("blur");
+    imeInput.emit("focus");
 
-    expect(doc.activeElement).toBe(imeInput);
-    expect(sent.filter((text) => text === "\x1b[I")).toHaveLength(1);
+    expect(sent).toEqual(["\x1b[O", "\x1b[I"]);
   });
 });
 
