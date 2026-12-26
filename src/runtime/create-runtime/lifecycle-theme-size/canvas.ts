@@ -148,12 +148,35 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
     });
   }
 
+  function reportFocusGained() {
+    deps.markNeedsRender();
+    deps.resetLastRenderTime();
+    if (deps.getInputHandler()?.isFocusReporting?.()) {
+      deps.sendKeyInput("\x1b[I", "program");
+    }
+  }
+
   function focusTypingInput() {
-    const canvas = deps.getCanvas();
-    canvas.focus({ preventScroll: true });
-    if (!deps.imeInput) return;
+    const { imeInput } = deps;
+    if (!imeInput) {
+      deps.getCanvas().focus({ preventScroll: true });
+      return;
+    }
     const focusImeInput = () => {
-      deps.imeInput?.focus({ preventScroll: true });
+      const previous = typeof document !== "undefined" ? document.activeElement : null;
+      // Moving focus away and back would cut a live composition.
+      if (previous === imeInput) return;
+      imeInput.focus({ preventScroll: true });
+      // Focus arriving from the canvas is reported by its own focus handler.
+      if (
+        deps.attachCanvasEvents &&
+        previous !== deps.getCanvas() &&
+        typeof document !== "undefined" &&
+        document.activeElement === imeInput &&
+        document.hasFocus()
+      ) {
+        reportFocusGained();
+      }
     };
     focusImeInput();
     if (typeof document !== "undefined" && document.activeElement !== deps.imeInput) {
@@ -194,11 +217,7 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
     const handleFocus = () => {
       deps.setIsFocused(true);
       focusTypingInput();
-      deps.markNeedsRender();
-      deps.resetLastRenderTime();
-      if (deps.getInputHandler()?.isFocusReporting?.()) {
-        deps.sendKeyInput("\x1b[I", "program");
-      }
+      reportFocusGained();
     };
     const handleBlur = () => {
       const stillFocused =

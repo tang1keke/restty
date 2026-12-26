@@ -43,7 +43,7 @@ export function createResttyManagedPaneManager(
     shortcuts,
     contextMenu,
     createPane: ({ id, sourcePane }) => {
-      const pane = createManagedPane({
+      const managedPane = createManagedPane({
         id,
         sourcePane,
         dom: {
@@ -59,6 +59,14 @@ export function createResttyManagedPaneManager(
           searchUiController.handleSearchState(id, state);
         },
       });
+      const pane: ResttyManagedPane = {
+        ...managedPane,
+        // The IME input takes focus directly, so no canvas focus event marks the pane.
+        focus: () => {
+          managedPane.focus();
+          manager.markPaneFocused(id);
+        },
+      };
       searchUiController.registerPane(pane);
 
       return pane;

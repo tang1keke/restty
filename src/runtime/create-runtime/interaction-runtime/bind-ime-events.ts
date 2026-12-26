@@ -35,6 +35,8 @@ export function bindImeEvents(options: BindImeEventsOptions) {
   } = bindOptions;
 
   let suppressNextInput = false;
+  // Text committed on blur whose compositionend may still arrive.
+  let committedOnBlur = "";
   let lastNormalizedKeydownSeq = "";
   let lastNormalizedKeydownSeqSource = "";
 
@@ -58,22 +60,42 @@ export function bindImeEvents(options: BindImeEventsOptions) {
   };
 
   const onCompositionUpdate = (event: CompositionEvent) => {
+    if (!imeState.composing) return;
     setPreedit(event.data || imeInput.value || "");
     requestAnimationFrame(syncImeSelection);
   };
 
-  const onCompositionEnd = (event: CompositionEvent) => {
+  const finishComposition = (text: string) => {
     imeState.composing = false;
     setPreedit("", true);
     imeState.selectionStart = 0;
     imeState.selectionEnd = 0;
-    // Some browsers can deliver empty compositionend.data for committed text.
-    const text = event.data || imeInput.value || "";
-    if (text && getWasmReady() && getWasmHandle()) {
-      suppressNextInput = true;
-      sendKeyInput(text);
-    }
     imeInput.value = "";
+    if (!text || !getWasmReady() || !getWasmHandle()) return false;
+    sendKeyInput(text);
+    return true;
+  };
+
+  const onCompositionEnd = (event: CompositionEvent) => {
+    const lateText = committedOnBlur;
+    committedOnBlur = "";
+    if (!imeState.composing) {
+      // Blur already committed this composition; also drop an input event that follows.
+      if (event.data) suppressNextInput = true;
+      imeInput.value = "";
+      return;
+    }
+    // The composition committed on blur ended after a new one started.
+    if (lateText && event.data === lateText && event.data !== imeState.preedit) return;
+    // Some browsers can deliver empty compositionend.data for committed text.
+    if (finishComposition(event.data || imeInput.value)) suppressNextInput = true;
+  };
+
+  const onBlur = () => {
+    if (!imeState.composing) return;
+    // compositionend can go to the newly focused element, or never arrive.
+    committedOnBlur = imeInput.value;
+    finishComposition(committedOnBlur);
   };
 
   const onBeforeInput = (event: InputEvent) => {
@@ -119,7 +141,7 @@ export function bindImeEvents(options: BindImeEventsOptions) {
 
   const onInput = (event: InputEvent) => {
     if (!getWasmReady() || !getWasmHandle()) return;
-    if (imeState.composing) return;
+    if (imeState.composing || event.isComposing) return;
     if (suppressNextInput) {
       suppressNextInput = false;
       imeInput.value = "";
@@ -149,6 +171,7 @@ export function bindImeEvents(options: BindImeEventsOptions) {
   imeInput.addEventListener("compositionstart", onCompositionStart);
   imeInput.addEventListener("compositionupdate", onCompositionUpdate);
   imeInput.addEventListener("compositionend", onCompositionEnd);
+  imeInput.addEventListener("blur", onBlur);
   imeInput.addEventListener("beforeinput", onBeforeInput);
   imeInput.addEventListener("input", onInput);
   imeInput.addEventListener("paste", onPaste);
@@ -157,6 +180,7 @@ export function bindImeEvents(options: BindImeEventsOptions) {
     imeInput.removeEventListener("compositionstart", onCompositionStart);
     imeInput.removeEventListener("compositionupdate", onCompositionUpdate);
     imeInput.removeEventListener("compositionend", onCompositionEnd);
+    imeInput.removeEventListener("blur", onBlur);
     imeInput.removeEventListener("beforeinput", onBeforeInput);
     imeInput.removeEventListener("input", onInput);
     imeInput.removeEventListener("paste", onPaste);
