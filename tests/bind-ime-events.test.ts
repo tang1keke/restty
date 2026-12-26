@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createInputHandler, type InputHandler } from "../src/input";
+import type { InputHandler } from "../src/input";
 import { createRuntimeInteraction } from "../src/runtime/create-runtime/interaction-runtime";
 import { bindImeEvents } from "../src/runtime/create-runtime/interaction-runtime/bind-ime-events";
 
@@ -268,18 +268,17 @@ test("bindImeEvents does not suppress follow-up input when compositionend fires 
   expect(imeInput.value).toBe("");
 });
 
-function createCompositionHarness() {
+test("compositionend with empty data sends the input value through the real binding", () => {
   const sent: string[] = [];
   const imeInput = new FakeTextArea();
   const canvas = Object.assign(new FakeTextArea(), { style: {} });
-  const cleanupCanvasFns: Array<() => void> = [];
   const interaction = createRuntimeInteraction({
     attachCanvasEvents: true,
     touchSelectionMode: "off",
     touchSelectionLongPressMs: 450,
     touchSelectionMoveThresholdPx: 10,
     imeInput: imeInput as unknown as HTMLTextAreaElement,
-    cleanupCanvasFns,
+    cleanupCanvasFns: [],
     getCanvas: () => canvas as unknown as HTMLCanvasElement,
     getCurrentDpr: () => 1,
     getGridState: () => ({ cols: 80, rows: 24, cellW: 10, cellH: 20 }),
@@ -292,7 +291,7 @@ function createCompositionHarness() {
     markNeedsRender: () => {},
   });
   interaction.bindCanvasEvents({
-    inputHandler: createInputHandler(),
+    inputHandler: createInputHandlerStub(),
     sendKeyInput: (text) => {
       sent.push(text);
     },
@@ -304,170 +303,11 @@ function createCompositionHarness() {
     openLink: () => {},
   });
 
-  const update = (text: string) => {
-    imeInput.emit("compositionupdate", { data: text } as CompositionEvent);
-    imeInput.value = text;
-    imeInput.emit("input", {
-      data: text,
-      inputType: "insertCompositionText",
-      isComposing: true,
-    } as InputEvent);
-  };
+  imeInput.value = "に";
+  imeInput.emit("compositionend", { data: "" } as CompositionEvent);
+  // A cancelled composition leaves the input empty.
+  imeInput.emit("compositionend", { data: "" } as CompositionEvent);
 
-  return {
-    sent,
-    imeInput,
-    imeState: interaction.imeState,
-    update,
-    compose: (text: string) => {
-      imeInput.emit("compositionstart", { data: "" } as CompositionEvent);
-      update(text);
-    },
-    end: (data: string) => imeInput.emit("compositionend", { data } as CompositionEvent),
-    blur: () => imeInput.emit("blur", {} as FocusEvent),
-    focus: () => imeInput.emit("focus", {} as FocusEvent),
-    type: (text: string) =>
-      imeInput.emit("beforeinput", {
-        data: text,
-        inputType: "insertText",
-        isComposing: false,
-        preventDefault: () => {},
-      } as InputEvent),
-  };
-}
-
-function withAnimationFrame(run: () => void): void {
-  const originalRaf = globalThis.requestAnimationFrame;
-  globalThis.requestAnimationFrame = ((callback: FrameRequestCallback) => {
-    callback(0);
-    return 1;
-  }) as typeof requestAnimationFrame;
-  try {
-    run();
-  } finally {
-    globalThis.requestAnimationFrame = originalRaf;
-  }
-}
-
-function compositionTest(
-  name: string,
-  run: (harness: ReturnType<typeof createCompositionHarness>) => void,
-): void {
-  test(name, () => withAnimationFrame(() => run(createCompositionHarness())));
-}
-
-compositionTest("a composition that ends before blur is sent once", (ime) => {
-  ime.compose("가");
-  ime.end("가");
-  ime.blur();
-  ime.focus();
-  ime.type("a");
-
-  expect(ime.sent).toEqual(["가", "a"]);
-  expect(ime.imeState).toMatchObject({ composing: false, preedit: "" });
-});
-
-compositionTest("blur commits a composition whose compositionend never arrives", (ime) => {
-  ime.compose("가");
-  ime.blur();
-
-  expect(ime.sent).toEqual(["가"]);
-  expect(ime.imeState).toEqual({
-    composing: false,
-    preedit: "",
-    selectionStart: 0,
-    selectionEnd: 0,
-  });
-  expect(ime.imeInput.value).toBe("");
-
-  ime.focus();
-  ime.type("a");
-  expect(ime.sent).toEqual(["가", "a"]);
-});
-
-compositionTest("a compositionend after blur does not send the text again", (ime) => {
-  ime.compose("가");
-  ime.blur();
-  ime.update("가");
-  ime.end("가");
-  ime.imeInput.value = "가";
-  ime.imeInput.emit("input", {
-    data: "가",
-    inputType: "insertCompositionText",
-    isComposing: false,
-  } as InputEvent);
-
-  expect(ime.sent).toEqual(["가"]);
-  expect(ime.imeState).toMatchObject({ composing: false, preedit: "" });
-  expect(ime.imeInput.value).toBe("");
-
-  ime.type("a");
-  expect(ime.sent).toEqual(["가", "a"]);
-});
-
-compositionTest("a composition started right after refocus is sent on its own", (ime) => {
-  ime.compose("가");
-  ime.blur();
-  ime.focus();
-  ime.compose("나");
-  ime.end("나");
-  ime.compose("가");
-  ime.end("가");
-
-  expect(ime.sent).toEqual(["가", "나", "가"]);
-  expect(ime.imeState).toMatchObject({ composing: false, preedit: "" });
-});
-
-compositionTest("a late compositionend does not end the next composition", (ime) => {
-  ime.compose("가");
-  ime.blur();
-  ime.focus();
-  ime.compose("나");
-  ime.end("가");
-
-  expect(ime.sent).toEqual(["가"]);
-  expect(ime.imeState).toMatchObject({ composing: true, preedit: "나" });
-  expect(ime.imeInput.value).toBe("나");
-
-  ime.update("난");
-  ime.end("난");
-  expect(ime.sent).toEqual(["가", "난"]);
-  expect(ime.imeState.composing).toBe(false);
-});
-
-compositionTest("an empty compositionend sends the text left in the input", (ime) => {
-  ime.compose("に");
-  ime.end("");
-
-  expect(ime.sent).toEqual(["に"]);
-  expect(ime.imeInput.value).toBe("");
-});
-
-compositionTest("a cancelled composition sends nothing", (ime) => {
-  ime.compose("가");
-  ime.update("");
-  ime.end("");
-  ime.compose("나");
-  ime.update("");
-  ime.blur();
-  ime.end("");
-
-  expect(ime.sent).toEqual([]);
-  expect(ime.imeState).toMatchObject({ composing: false, preedit: "" });
-
-  ime.type("a");
-  expect(ime.sent).toEqual(["a"]);
-});
-
-compositionTest("leaving and returning to the window keeps typing alive", (ime) => {
-  for (const text of ["가", "나"]) {
-    ime.compose(text);
-    // The input stays document.activeElement; only blur and focus fire.
-    ime.blur();
-    ime.focus();
-  }
-  ime.type("a");
-
-  expect(ime.sent).toEqual(["가", "나", "a"]);
-  expect(ime.imeState).toMatchObject({ composing: false, preedit: "" });
+  expect(sent).toEqual(["に"]);
+  expect(imeInput.value).toBe("");
 });

@@ -16,7 +16,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 
 - Keep the grid stable while hidden and apply deferred sizing when the canvas becomes visible.
 - Draw the cursor across both cells of wide characters in WebGL2 and WebGPU.
-- Keep IME compositions intact when the terminal is focused again, and commit them once when focus leaves so later keys still work.
+- Focusing the terminal again no longer interrupts an IME composition, and a composition that ends with empty event data is sent from the input value.
 
 ### Internal
 
