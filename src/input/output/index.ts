@@ -41,7 +41,7 @@ function applyTextToCursorHint(cursor: CursorPosition, text: string, cols: numbe
       cursor.col = 1;
       continue;
     }
-    if (code === 0x0a) {
+    if (code === 0x0a || code === 0x0b || code === 0x0c) {
       cursor.row += 1;
       continue;
     }
@@ -173,6 +173,7 @@ export class OutputFilter {
   private bracketedPaste = false;
   private focusReporting = false;
   private synchronizedOutput = false;
+  private coreSyncResetPending = false;
   private windowOpHandler?: (op: WindowOp) => void;
   private getWindowMetrics?: () => {
     rows: number;
@@ -237,6 +238,18 @@ export class OutputFilter {
 
   isSynchronizedOutput() {
     return this.synchronizedOutput;
+  }
+
+  /**
+   * End synchronized output locally, leaving any unfinished remote sequence
+   * intact. The core may hold an open sequence too, so its reset waits for the
+   * next forwarded CSI, whose ESC would close that sequence anyway. Only a CSI
+   * can observe the mode in the core.
+   */
+  releaseSynchronizedOutput() {
+    if (!this.synchronizedOutput) return;
+    this.synchronizedOutput = false;
+    this.coreSyncResetPending = true;
   }
 
   isPromptClickEventsEnabled() {
@@ -334,6 +347,10 @@ export class OutputFilter {
       if (mouseHandled || modeHandled) return;
       if (seq.endsWith("t") && this.handleWindowOp(seq)) return;
       if (!handleCoreCsiSequence(seq, { sendReply: this.sendReply, getCursorPosition: getReplyCursor })) {
+        if (this.coreSyncResetPending) {
+          this.coreSyncResetPending = false;
+          result += "\x1b[?2026l";
+        }
         result += seq;
         applyCsiToCursorHint(trackedCursor, seq, colsHint);
       }
