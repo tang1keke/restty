@@ -190,6 +190,11 @@ test("createPaneInteractions marks the pane when its canvas or IME input gains f
   imeInput.emit("focus", { relatedTarget: null } as FocusEvent);
   expect(marked).toEqual([3, 3]);
 
+  // Moving between the two is not a new focus.
+  imeInput.emit("focus", { relatedTarget: focusTarget } as unknown as FocusEvent);
+  focusTarget.emit("focus", { relatedTarget: imeInput } as unknown as FocusEvent);
+  expect(marked).toEqual([3, 3]);
+
   interactions.cleanupPaneInteractions(3);
   imeInput.emit("focus", { relatedTarget: null } as FocusEvent);
   expect(marked).toEqual([3, 3]);
@@ -227,22 +232,39 @@ test("returning to the window does not mark the pane again", () => {
   });
 });
 
-test("focusPane marks a pane that already has DOM focus but not one that failed to get it", () => {
+test("focusPane marks a pane once whether or not it already has DOM focus", () => {
   withActiveElement((setActive) => {
     const imeInput = new FakeDiv();
     const marked: number[] = [];
+    const markPaneFocused = (id: number) => {
+      marked.push(id);
+    };
+    let focusable = false;
     const pane = {
       id: 3,
       container: new FakeDiv() as unknown as HTMLDivElement,
       imeInput: imeInput as unknown as HTMLElement,
-      focus: () => {},
+      focus: () => {
+        if (!focusable || document.activeElement === pane.imeInput) return;
+        setActive(imeInput);
+        imeInput.emit("focus", { relatedTarget: null } as FocusEvent);
+      },
     };
+    createPaneInteractions({
+      contextMenu: null,
+      contextMenuController: null,
+      getManager: () => ({}) as ResttyPaneManager<ResttyPaneDefinition>,
+      markPaneFocused,
+    }).bindPaneInteractions(pane);
 
-    focusPane(pane, (id) => marked.push(id));
+    focusPane(pane, markPaneFocused);
     expect(marked).toEqual([]);
 
-    setActive(imeInput);
-    focusPane(pane, (id) => marked.push(id));
+    focusable = true;
+    focusPane(pane, markPaneFocused);
     expect(marked).toEqual([3]);
+
+    focusPane(pane, markPaneFocused);
+    expect(marked).toEqual([3, 3]);
   });
 });

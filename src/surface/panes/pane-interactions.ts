@@ -5,19 +5,18 @@ import type {
   ResttyPaneManager,
 } from "./types";
 
-/** Whether the pane's focus target or IME input is the active element. */
-function paneHasDomFocus(pane: ResttyPaneDefinition): boolean {
-  const active = document.activeElement;
-  return active !== null && (active === pane.focusTarget || active === pane.imeInput);
+function isPaneFocusElement(pane: ResttyPaneDefinition, target: EventTarget | null): boolean {
+  return target !== null && (target === pane.focusTarget || target === pane.imeInput);
 }
 
-/** Focus a pane and mark it, also when it already has DOM focus and no focus event follows. */
+/** Focus a pane, marking it here only when it already has DOM focus and no focus event follows. */
 export function focusPane(
   pane: ResttyPaneDefinition & { focus: () => void },
   markPaneFocused: (id: number) => void,
 ): void {
+  const hadFocus = isPaneFocusElement(pane, document.activeElement);
   pane.focus();
-  if (paneHasDomFocus(pane)) markPaneFocused(pane.id);
+  if (hadFocus) markPaneFocused(pane.id);
 }
 
 export function createPaneInteractions<TPane extends ResttyPaneDefinition>(options: {
@@ -44,9 +43,11 @@ export function createPaneInteractions<TPane extends ResttyPaneDefinition>(optio
     let leftWithWindow = false;
     const onBlur = () => {
       // The active element only stays in place when the whole window loses focus.
-      leftWithWindow = paneHasDomFocus(pane);
+      leftWithWindow = isPaneFocusElement(pane, document.activeElement);
     };
     const onFocus = (event: FocusEvent) => {
+      // The focus target and the IME input share one focus.
+      if (isPaneFocusElement(pane, event.relatedTarget)) return;
       const returning = leftWithWindow && event.relatedTarget === null;
       leftWithWindow = false;
       if (!returning) options.markPaneFocused(id);
