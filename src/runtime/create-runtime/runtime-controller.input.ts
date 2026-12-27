@@ -70,6 +70,7 @@ export function createRuntimeControllerInput(options: CreateRuntimeControllerInp
     ) {
       options.interaction.clearSelection();
     }
+    if (source === "pty") options.interaction.imeState.held = null;
     if (source === "pty" && options.interaction.linkState.hoverId) {
       options.interaction.updateLinkHover(null);
     }

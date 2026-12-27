@@ -65,6 +65,7 @@ function createInputHarness(
     interaction: {
       selectionState: { active: false, dragging: false },
       linkState: { hoverId: 0 },
+      imeState: { held: null },
       clearSelection: () => {},
       updateLinkHover: () => {},
     } as never,

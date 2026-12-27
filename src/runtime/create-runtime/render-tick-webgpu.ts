@@ -1,3 +1,4 @@
+import { hasPreedit } from "./render-tick-preedit";
 import { resolveClearColor } from "./render-opacity";
 import { cursorSpan } from "./render-tick-cursor";
 import type { WebGPUState } from "../../renderer";
@@ -118,7 +119,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
   const cursorStyle = cursor
     ? resolveCursorStyle(cursor, {
         focused: isFocused || imeFocused,
-        preedit: Boolean(imeState.preedit),
+        preedit: hasPreedit(imeState),
         blinkVisible,
       })
     : null;

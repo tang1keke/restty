@@ -43,7 +43,12 @@ export type WebGLTickDeps = SharedTickDeps & {
     opts: { focused: boolean; preedit: boolean; blinkVisible: boolean },
   ) => number | null;
   isFocused: boolean;
-  imeState: { preedit: string; selectionStart: number; selectionEnd: number };
+  imeState: {
+    preedit: string;
+    held?: { text: string; until: number } | null;
+    selectionStart: number;
+    selectionEnd: number;
+  };
   resolveImeAnchor: (
     cursor: CursorPosition | null,
     cols: number,

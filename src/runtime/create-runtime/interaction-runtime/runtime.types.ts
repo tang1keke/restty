@@ -25,6 +25,7 @@ export type CreateRuntimeInteractionOptions = {
   touchSelectionMode: "off" | "drag" | "long-press";
   touchSelectionLongPressMs: number;
   touchSelectionMoveThresholdPx: number;
+  imeCommitHoldMs?: number;
   imeInput: HTMLTextAreaElement | null;
   cleanupCanvasFns: Array<() => void>;
   getCanvas: () => HTMLCanvasElement;

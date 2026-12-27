@@ -1,4 +1,4 @@
-import { drawPreedit } from "./render-tick-preedit";
+import { drawPreedit, hasPreedit } from "./render-tick-preedit";
 import type { AugmentWebGPUFrameParams } from "./render-tick-webgpu.types";
 
 export function augmentWebGPUFrameWithOverlaysAndAtlas(params: AugmentWebGPUFrameParams) {
@@ -29,7 +29,7 @@ export function augmentWebGPUFrameWithOverlaysAndAtlas(params: AugmentWebGPUFram
     ensureAtlasForFont,
   } = deps;
 
-  if (cursor && imeState.preedit) {
+  if (cursor && hasPreedit(imeState)) {
     const anchor = cursorImeAnchor ?? params.cursorCell ?? cursor;
     drawPreedit({ ...params, ...frame, row: anchor.row, col: anchor.col });
   }

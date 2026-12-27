@@ -1,4 +1,4 @@
-import { drawPreedit } from "./render-tick-preedit";
+import { drawPreedit, hasPreedit } from "./render-tick-preedit";
 import type { Color } from "../../renderer";
 import type { WebGLTickContext } from "./render-tick-webgl.types";
 
@@ -45,7 +45,7 @@ export function populateWebGLOverlays(ctx: WebGLTickContext) {
     syncScrollbar,
   } = deps;
 
-  if (cursor && imeState.preedit) {
+  if (cursor && hasPreedit(imeState)) {
     const anchor = cursorImeAnchor ?? cursorCell ?? cursor;
     drawPreedit({ ...ctx, row: anchor.row, col: anchor.col });
   }

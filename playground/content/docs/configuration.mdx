@@ -174,6 +174,7 @@ const restty = new Restty({
 | `forwardTerminalReplies` | Forwards terminal-generated reply bytes to the PTY transport; set `false` when a backend/headless terminal owns replies. |
 | `programClipboardAccess` | Lets programs read and write the clipboard with OSC 52 (default `true`). |
 | `clipboardShortcuts` | `"ctrl"` (default) or `"ctrl-shift"`, which keeps Ctrl+C and Ctrl+V for the program. |
+| `imeCommitHoldMs` | Longest time committed IME text stays drawn while waiting for the program (default `0`). |
 | `attachWindowEvents` | Attaches runtime focus/resize listeners to `window`. |
 | `attachCanvasEvents` | Attaches pointer/keyboard listeners to the canvas. |
 | `touchSelectionMode` | `"long-press"`, `"drag"`, or `"off"`. |

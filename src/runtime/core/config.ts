@@ -122,6 +122,11 @@ export type ResttyTerminalConfig = {
    *   always go to the program
    */
   clipboardShortcuts?: "ctrl" | "ctrl-shift";
+  /**
+   * Keep text committed by an input method on screen until the program answers, for at most
+   * this many milliseconds (default 0). The next composition then starts after it, not over it.
+   */
+  imeCommitHoldMs?: number;
   /** Attach resize/focus listeners to the window object. */
   attachWindowEvents?: boolean;
   /** Attach pointer/keyboard listeners to the canvas. */

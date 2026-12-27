@@ -20,6 +20,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Add the `clipboardShortcuts` terminal option; `"ctrl-shift"` keeps Ctrl+C and Ctrl+V for the program.
 - Add the `keyboardTarget` mount option to handle keys on an element instead of the window.
 - Add the `maxCanvasSize` terminal option to limit the canvas backing size.
+- Add the `imeCommitHoldMs` terminal option to keep committed IME text on screen until the program answers.
 
 ### Fixes
 

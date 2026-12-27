@@ -1,3 +1,4 @@
+import { heldCommit } from "../render-tick-preedit";
 import type { BindCanvasEventsOptions } from "./runtime.types";
 import type { RuntimeImeState } from "./state.types";
 
@@ -5,6 +6,7 @@ export type BindImeEventsOptions = {
   bindOptions: BindCanvasEventsOptions;
   imeInput: HTMLTextAreaElement;
   imeState: RuntimeImeState;
+  imeCommitHoldMs?: number;
   cleanupCanvasFns: Array<() => void>;
   getWasmReady: () => boolean;
   getWasmHandle: () => number;
@@ -17,6 +19,7 @@ export function bindImeEvents(options: BindImeEventsOptions) {
     bindOptions,
     imeInput,
     imeState,
+    imeCommitHoldMs = 0,
     cleanupCanvasFns,
     getWasmReady,
     getWasmHandle,
@@ -72,6 +75,10 @@ export function bindImeEvents(options: BindImeEventsOptions) {
     imeState.selectionEnd = 0;
     if (text && getWasmReady() && getWasmHandle()) {
       suppressNextInput = true;
+      if (imeCommitHoldMs > 0) {
+        const now = performance.now();
+        imeState.held = { text: heldCommit(imeState, now) + text, until: now + imeCommitHoldMs };
+      }
       sendKeyInput(text);
     }
     imeInput.value = "";

@@ -1,3 +1,4 @@
+import { hasPreedit } from "./render-tick-preedit";
 import { resolveClearColor } from "./render-opacity";
 import { isPrimaryBoldFace } from "./codepoint-utils";
 import { cursorSpan } from "./render-tick-cursor";
@@ -144,7 +145,7 @@ export function buildWebGLTickContext(
   const cursorStyle = cursor
     ? resolveCursorStyle(cursor, {
         focused: isFocused || imeFocused,
-        preedit: Boolean(imeState.preedit),
+        preedit: hasPreedit(imeState),
         blinkVisible,
       })
     : null;

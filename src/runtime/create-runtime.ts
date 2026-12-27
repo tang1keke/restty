@@ -426,6 +426,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     touchSelectionMode,
     touchSelectionLongPressMs,
     touchSelectionMoveThresholdPx,
+    imeCommitHoldMs: terminal.imeCommitHoldMs,
     imeInput,
     cleanupCanvasFns,
     getCanvas: () => canvas,

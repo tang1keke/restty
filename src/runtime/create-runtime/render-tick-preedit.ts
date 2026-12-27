@@ -7,7 +7,21 @@ export type PreeditCell = {
   span: number;
   /** Part of the segment the input method is converting. */
   active: boolean;
+  /** Already committed and only waiting for the program. */
+  held: boolean;
 };
+
+type PreeditState = RuntimeTickDeps["imeState"];
+
+/** Committed text that is still held on screen. */
+export function heldCommit(state: Pick<PreeditState, "held">, now = performance.now()): string {
+  return state.held && now < state.held.until ? state.held.text : "";
+}
+
+/** Whether composed or held text is drawn at the cursor. */
+export function hasPreedit(state: PreeditState): boolean {
+  return state.preedit !== "" || heldCommit(state) !== "";
+}
 
 export type DrawPreeditParams = {
   deps: SharedTickDeps & { imeState: RuntimeTickDeps["imeState"] };
@@ -39,11 +53,13 @@ export function layoutPreedit(
   selectionEnd: number,
   cursorCol: number,
   cols: number,
+  heldText = "",
 ): PreeditCell[] {
   const cells: PreeditCell[] = [];
   let width = 0;
-  let offset = 0;
-  for (const char of text) {
+  // Offsets count from the start of the composed text, so held text has negative ones.
+  let offset = -heldText.length;
+  for (const char of heldText + text) {
     const cp = char.codePointAt(0) ?? 0;
     const last = cells[cells.length - 1];
     if (last && shouldMergeTrailingClusterCodepoint(cp)) {
@@ -51,7 +67,7 @@ export function layoutPreedit(
     } else {
       const span = isWideCodepoint(cp) ? 2 : 1;
       const active = offset >= selectionStart && offset < selectionEnd;
-      cells.push({ text: char, col: width, span, active });
+      cells.push({ text: char, col: width, span, active, held: offset < 0 });
       width += span;
     }
     offset += char.length;
@@ -79,6 +95,7 @@ export function drawPreedit(params: DrawPreeditParams): void {
     imeState.selectionEnd,
     params.col,
     params.cols,
+    heldCommit(imeState),
   );
   if (!cells.length) return;
 
@@ -102,12 +119,12 @@ export function drawPreedit(params: DrawPreeditParams): void {
     rowY + 1,
     rowY + cellH - thickness - 1,
   );
-  for (const { text, col, span, active } of cells) {
+  for (const { text, col, span, active, held } of cells) {
     const x = col * cellW;
     const cellWidth = span * cellW;
     const bg = active ? deps.PREEDIT_ACTIVE_BG : deps.PREEDIT_BG;
     pushRect(bgData, x, rowY, cellWidth, cellH, bg);
-    pushRect(underlineData, x, underlineY, cellWidth, thickness, deps.PREEDIT_UL);
+    if (!held) pushRect(underlineData, x, underlineY, cellWidth, thickness, deps.PREEDIT_UL);
 
     const fontIndex = deps.pickFontIndexForText(text, span);
     const entry = fontState.fonts[fontIndex] ?? fontState.fonts[0];

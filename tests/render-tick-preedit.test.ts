@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { drawPreedit, layoutPreedit } from "../src/runtime/create-runtime/render-tick-preedit";
+import { drawPreedit, hasPreedit, heldCommit, layoutPreedit } from "../src/runtime/create-runtime/render-tick-preedit";
 
 const place = (text: string, col: number, cols: number) =>
   layoutPreedit(text, 0, 0, col, cols).map((cell) => [cell.text, cell.col, cell.span]);
@@ -77,4 +77,20 @@ test("preedit picks a font per character and hides the glyphs beneath", () => {
   expect(bgData).toEqual([10, 0, 20, 20]);
   expect(glyphQueueByFont.get(0)).toEqual([glyph(0, 15), glyph(30, 15), glyph(10, 35)]);
   expect(glyphQueueByFont.get(1)).toMatchObject([{ x: 10, cellWidth: 20, scale: 0.5 }]);
+});
+
+test("held committed text comes first and moves the composition behind it", () => {
+  const cells = layoutPreedit("글", 0, 1, 4, 80, "한");
+  expect(cells).toEqual([
+    { text: "한", col: 4, span: 2, active: false, held: true },
+    { text: "글", col: 6, span: 2, active: true, held: false },
+  ]);
+});
+
+test("held text is drawn until its time is up", () => {
+  const state = { preedit: "", selectionStart: 0, selectionEnd: 0, held: { text: "한", until: 50 } };
+  expect(heldCommit(state, 49)).toBe("한");
+  expect(heldCommit(state, 50)).toBe("");
+  expect(hasPreedit({ ...state, held: null })).toBe(false);
+  expect(hasPreedit({ ...state, held: null, preedit: "글" })).toBe(true);
 });
