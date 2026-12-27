@@ -16,6 +16,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Add the `opacity` terminal option and `terminal.setOpacity()` for a translucent canvas with separate foreground and background opacity.
 - Add the `onFrame` callback, called with the canvas right after each frame is drawn.
 - Add the `proportionalFonts` terminal option for primary fonts whose glyphs differ in width.
+- Add the `programClipboardAccess` terminal option; `false` ignores OSC 52 clipboard reads and writes.
 
 ### Fixes
 

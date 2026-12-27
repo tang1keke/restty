@@ -618,3 +618,19 @@ test("cursor position reports can be left to the terminal core", async () => {
     wasm.destroy(handle);
   }
 });
+
+test("OSC 52 is dropped without a reply when there are no clipboard handlers", async () => {
+  const replies: string[] = [];
+  const filter = new OutputFilter({
+    getCursorPosition: () => ({ row: 1, col: 1 }),
+    sendReply: (data) => {
+      replies.push(data);
+    },
+    mouse: {
+      handleModeSeq: () => false,
+    } as any,
+  });
+  expect(filter.filter("a\x1b]52;c;?\x07b\x1b]52;c;aGk=\x1b\\c")).toBe("abc");
+  await Promise.resolve();
+  expect(replies).toEqual([]);
+});

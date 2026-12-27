@@ -103,6 +103,8 @@ export type ResttyTerminalConfig = {
    * Set false when a backend/headless terminal is authoritative for replies.
    */
   forwardTerminalReplies?: boolean;
+  /** Let programs read and write the clipboard with OSC 52 (default true). */
+  programClipboardAccess?: boolean;
   /** Attach resize/focus listeners to the window object. */
   attachWindowEvents?: boolean;
   /** Attach pointer/keyboard listeners to the canvas. */

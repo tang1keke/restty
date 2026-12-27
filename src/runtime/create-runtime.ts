@@ -527,13 +527,16 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
       const cellHeightPx = Math.max(1, Math.round(gridState.cellH || heightPx / Math.max(1, rows)));
       return { rows, cols, widthPx, heightPx, cellWidthPx, cellHeightPx };
     },
-    onClipboardWrite: async (text) => {
-      if (!text) return;
-      await writeClipboardText(text);
-    },
-    onClipboardRead: async () => {
-      return (await readClipboardText()) ?? "";
-    },
+    // Without handlers the filter drops OSC 52 and answers nothing.
+    ...(terminal.programClipboardAccess !== false && {
+      onClipboardWrite: async (text: string) => {
+        if (!text) return;
+        await writeClipboardText(text);
+      },
+      onClipboardRead: async () => {
+        return (await readClipboardText()) ?? "";
+      },
+    }),
     getKittyKeyboardFlags: () => {
       if (!wasm || !wasmHandle) return 0;
       return wasm.getKittyKeyboardFlags(wasmHandle);
