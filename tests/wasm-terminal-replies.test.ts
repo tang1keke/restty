@@ -17,3 +17,19 @@ test("terminal replies retain Restty identity and use upstream status handling",
     wasm.destroy(handle);
   }
 });
+
+test("the core reports modifyOtherKeys state 2 until it is reset", async () => {
+  const wasm = await loadResttyWasm();
+  const handle = wasm.create(80, 24, 1000);
+  try {
+    expect(wasm.getModifyOtherKeys(handle)).toBe(false);
+    for (const reset of ["\x1b[>4;0m", "\x1b[>4m", "\x1b[>4;1m", "\x1bc"]) {
+      wasm.write(handle, "\x1b[>4;2m");
+      expect(wasm.getModifyOtherKeys(handle)).toBe(true);
+      wasm.write(handle, reset);
+      expect(wasm.getModifyOtherKeys(handle)).toBe(false);
+    }
+  } finally {
+    wasm.destroy(handle);
+  }
+});

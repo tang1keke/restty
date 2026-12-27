@@ -197,6 +197,11 @@ export class ResttyWasm {
     return this.exports.restty_kitty_keyboard_flags(handle) >>> 0;
   }
 
+  /** Whether the program enabled xterm's modifyOtherKeys state 2. */
+  getModifyOtherKeys(handle: number): boolean {
+    return this.exports.restty_modify_other_keys?.(handle) === 1;
+  }
+
   /** Set the active terminal search query. */
   setSearchQuery(handle: number, query: string): void {
     if (!this.exports.restty_search_set_query) return;

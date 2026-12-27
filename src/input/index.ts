@@ -36,7 +36,12 @@ export function createInputHandler(options: InputHandlerOptions = {}): InputHand
   return {
     sequences,
     encodeKeyEvent: (event) =>
-      encodeKeyEvent(event, config, options.getKittyKeyboardFlags?.() ?? 0),
+      encodeKeyEvent(
+        event,
+        config,
+        options.getKittyKeyboardFlags?.() ?? 0,
+        options.getModifyOtherKeys?.() ?? false,
+      ),
     encodeBeforeInput,
     mapKeyForPty,
     filterOutput: (output) => filter.filter(output),

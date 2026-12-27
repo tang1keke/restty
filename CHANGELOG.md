@@ -12,6 +12,8 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 
 ### Features
 
+- Support xterm's modifyOtherKeys state 2 (`CSI > 4 ; 2 m`), so programs that ask for it, such as tmux with `extended-keys`, can tell Shift+Enter, Ctrl+Tab or Ctrl+digit apart.
+
 ### Fixes
 
 - Keep the grid stable while hidden and apply deferred sizing when the canvas becomes visible.

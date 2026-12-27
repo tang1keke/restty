@@ -535,6 +535,10 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
       if (!wasm || !wasmHandle) return 0;
       return wasm.getKittyKeyboardFlags(wasmHandle);
     },
+    getModifyOtherKeys: () => {
+      if (!wasm || !wasmHandle) return false;
+      return wasm.getModifyOtherKeys(wasmHandle);
+    },
     onWindowOp: () => {},
     onDesktopNotification: callbacks?.onDesktopNotification,
   });
