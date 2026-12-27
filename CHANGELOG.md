@@ -17,6 +17,8 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Add the `onFrame` callback, called with the canvas right after each frame is drawn.
 - Add the `proportionalFonts` terminal option for primary fonts whose glyphs differ in width.
 - Add the `programClipboardAccess` terminal option; `false` ignores OSC 52 clipboard reads and writes.
+- Add the `clipboardShortcuts` terminal option; `"ctrl-shift"` keeps Ctrl+C and Ctrl+V for the program.
+- Add the `keyboardTarget` mount option to handle keys on an element instead of the window.
 
 ### Fixes
 

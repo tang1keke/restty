@@ -61,6 +61,8 @@ export function createRuntimeController(options: RuntimeControllerOptions): Runt
     attachRuntimeControllerKeyboardEvents({
       cleanupFns: lifecycleDeps.cleanupFns,
       imeInput: platform.imeInput,
+      keyboardTarget: platform.keyboardTarget,
+      clipboardShortcuts: platform.clipboardShortcuts,
       isMacPlatform: platform.isMacPlatform,
       inputHandler: runtime.inputHandler,
       ptyInputRuntime: runtime.ptyInputRuntime,

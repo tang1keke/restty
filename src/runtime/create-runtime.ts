@@ -1175,6 +1175,8 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     },
     platform: {
       imeInput,
+      keyboardTarget: mount.keyboardTarget,
+      clipboardShortcuts: terminal.clipboardShortcuts,
       attachWindowEvents,
       isMacPlatform,
       KITTY_FLAG_REPORT_EVENTS,

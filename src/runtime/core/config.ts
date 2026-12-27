@@ -20,6 +20,11 @@ export type ResttyRuntimeMountConfig = {
   session?: ResttyRuntimeSession;
   /** Hidden textarea for IME composition input. */
   imeInput?: HTMLTextAreaElement | null;
+  /**
+   * Ancestor of the canvas and IME input that receives the terminal's keyboard events
+   * instead of the window. Keys typed in the terminal do not propagate past it.
+   */
+  keyboardTarget?: HTMLElement;
 };
 
 /**
@@ -105,6 +110,13 @@ export type ResttyTerminalConfig = {
   forwardTerminalReplies?: boolean;
   /** Let programs read and write the clipboard with OSC 52 (default true). */
   programClipboardAccess?: boolean;
+  /**
+   * Copy and paste shortcuts outside macOS.
+   * - ctrl: Ctrl+C copies a selection and Ctrl+V pastes, with or without Shift (default)
+   * - ctrl-shift: only Ctrl+Shift+C, Ctrl+Shift+V and Shift+Insert; Ctrl+C and Ctrl+V
+   *   always go to the program
+   */
+  clipboardShortcuts?: "ctrl" | "ctrl-shift";
   /** Attach resize/focus listeners to the window object. */
   attachWindowEvents?: boolean;
   /** Attach pointer/keyboard listeners to the canvas. */

@@ -21,7 +21,14 @@ afterEach(() => {
   }
 });
 
-type HarnessOptions = { isMac?: boolean; kittyFlags?: number; selection?: boolean; ime?: boolean };
+type HarnessOptions = {
+  isMac?: boolean;
+  kittyFlags?: number;
+  selection?: boolean;
+  ime?: boolean;
+  clipboardShortcuts?: "ctrl" | "ctrl-shift";
+  keyboardTarget?: EventTarget;
+};
 type KeyInit = Partial<KeyboardEvent> & { key: string; altGraph?: boolean };
 
 function createHarness(options: HarnessOptions = {}) {
@@ -55,6 +62,8 @@ function createHarness(options: HarnessOptions = {}) {
   attachRuntimeControllerKeyboardEvents({
     cleanupFns: [],
     imeInput: ime ? imeInput : null,
+    clipboardShortcuts: options.clipboardShortcuts,
+    keyboardTarget: options.keyboardTarget as HTMLElement | undefined,
     isMacPlatform: isMac,
     inputHandler,
     ptyInputRuntime: { sendKeyInput } as never,
@@ -102,7 +111,7 @@ function createHarness(options: HarnessOptions = {}) {
       ...rest,
     });
     Object.defineProperty(event, "target", { value: fakeDocument.activeElement });
-    fakeWindow.dispatchEvent(event);
+    (options.keyboardTarget ?? fakeWindow).dispatchEvent(event);
     return event;
   };
   const input = (inputType: string, data: string | null = null) => {
@@ -382,4 +391,58 @@ test("Ctrl+C and Ctrl+V on a Hangul layout keep the clipboard shortcuts", () => 
   const paste = harness.keydown({ key: "ㅍ", code: "KeyV", ctrlKey: true });
   expect(paste.defaultPrevented).toBe(false);
   expect(harness.sent).toEqual([]);
+});
+
+const chord = (key: string, shiftKey: boolean) => ({
+  key: shiftKey ? key.toUpperCase() : key,
+  code: `Key${key.toUpperCase()}`,
+  ctrlKey: true,
+  shiftKey,
+});
+
+test("ctrl-shift clipboard shortcuts leave Ctrl+C and Ctrl+V to the program", () => {
+  const harness = createHarness({ selection: true, clipboardShortcuts: "ctrl-shift" });
+  harness.keydown(chord("c", false));
+  harness.keydown(chord("v", false));
+  expect(harness.sent).toEqual(["\x03", "\x16"]);
+  expect(harness.copies()).toBe(0);
+
+  expect(harness.keydown(chord("c", true)).defaultPrevented).toBe(true);
+  expect(harness.copies()).toBe(1);
+  // Pasting is left to the browser, which fires a paste event.
+  const insert = { key: "Insert", code: "Insert", shiftKey: true };
+  for (const init of [chord("v", true), insert]) {
+    expect(harness.keydown(init).defaultPrevented).toBe(false);
+  }
+  expect(harness.sent).toEqual(["\x03", "\x16"]);
+});
+
+test("Ctrl+Shift+C reaches the program when nothing is selected", () => {
+  const harness = createHarness({ clipboardShortcuts: "ctrl-shift" });
+  harness.keydown(chord("c", true));
+  expect(harness.sent).toEqual(["\x1b[99;6u"]);
+});
+
+test("a keyboard target takes the terminal's keys and leaves others alone", () => {
+  const keyboardTarget = new EventTarget();
+  const harness = createHarness({ keyboardTarget });
+  let stopped = 0;
+  const track = (event: Event) => {
+    const stop = event.stopPropagation.bind(event);
+    event.stopPropagation = () => {
+      stopped += 1;
+      stop();
+    };
+  };
+  keyboardTarget.addEventListener("keydown", track, true);
+  // A key left to the textarea must not escape either.
+  harness.keydown({ key: "a", code: "KeyA" });
+  harness.keydown({ key: "ArrowUp", code: "ArrowUp" });
+  expect(harness.sent).toEqual(["\x1b[A"]);
+  expect(stopped).toBe(2);
+
+  harness.focusElsewhere();
+  harness.keydown({ key: "ArrowUp", code: "ArrowUp" });
+  expect(harness.sent).toEqual(["\x1b[A"]);
+  expect(stopped).toBe(2);
 });

@@ -70,6 +70,8 @@ export type RuntimeControllerStateDeps = {
 
 export type RuntimeControllerPlatformDeps = {
   imeInput: HTMLTextAreaElement | null;
+  keyboardTarget?: HTMLElement;
+  clipboardShortcuts?: "ctrl" | "ctrl-shift";
   attachWindowEvents: boolean;
   isMacPlatform: boolean;
   KITTY_FLAG_REPORT_EVENTS: number;
