@@ -368,23 +368,50 @@ function createHoldHarness(send: (text: string) => boolean) {
   };
 }
 
-test("held text is redrawn away when its time is up, counted from the last commit", async () => {
-  const harness = createHoldHarness(() => true);
-  harness.commit("한");
-  await Bun.sleep(25);
-  harness.commit("글");
-  await Bun.sleep(25);
-  expect(harness.imeState.held?.text).toBe("한글");
-  expect(harness.redraws()).toBe(0);
-  await Bun.sleep(40);
-  expect(harness.imeState.held).toBeNull();
-  expect(harness.redraws()).toBe(1);
+test("held text is redrawn away when its time is up, counted from the last commit", () => {
+  const original = {
+    now: performance.now,
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+  };
+  let now = 1000;
+  let nextId = 1;
+  const timers = new Map<number, { at: number; run: () => void }>();
+  const advance = (ms: number) => {
+    now += ms;
+    for (const [id, timer] of timers) {
+      if (timer.at > now) continue;
+      timers.delete(id);
+      timer.run();
+    }
+  };
+  performance.now = () => now;
+  globalThis.setTimeout = ((run: () => void, ms: number) => {
+    timers.set(nextId, { at: now + ms, run });
+    return nextId++;
+  }) as never;
+  globalThis.clearTimeout = ((id: number) => timers.delete(id)) as never;
+  try {
+    const harness = createHoldHarness(() => true);
+    harness.commit("한");
+    advance(25);
+    harness.commit("글");
+    advance(39);
+    expect(harness.imeState.held?.text).toBe("한글");
+    expect(harness.redraws()).toBe(0);
+    advance(1);
+    expect(harness.imeState.held).toBeNull();
+    expect(harness.redraws()).toBe(1);
 
-  harness.commit("한");
-  harness.cleanup();
-  await Bun.sleep(60);
-  expect(harness.imeState.held).toBeNull();
-  expect(harness.redraws()).toBe(1);
+    harness.commit("한");
+    harness.cleanup();
+    expect(harness.imeState.held).toBeNull();
+    expect(timers.size).toBe(0);
+  } finally {
+    performance.now = original.now;
+    globalThis.setTimeout = original.setTimeout;
+    globalThis.clearTimeout = original.clearTimeout;
+  }
 });
 
 test("text that did not go to the PTY is not held", () => {
