@@ -1,3 +1,4 @@
+import { isPrimaryBoldFace } from "./codepoint-utils";
 import { pushCellBackground } from "./render-tick-cell-background";
 import type { Color } from "../../renderer";
 import { fallbackEmScale } from "../../fonts";
@@ -143,7 +144,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
 
   const scaleByFont = fontState.fonts.map((entry, idx) => {
     if (!entry?.font) return primaryScale;
-    if (idx === 0) return primaryScale;
+    if (idx === 0 || isPrimaryBoldFace(entry, primaryEntry)) return primaryScale;
     const baseScale = baseScaleByFont[idx] ?? primaryScale;
     const preserveNaturalSymbolScale = isSymbolFont(entry) && !isAppleSymbolsFont(entry);
     if (preserveNaturalSymbolScale) {

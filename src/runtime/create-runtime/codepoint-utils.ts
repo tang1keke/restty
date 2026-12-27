@@ -91,6 +91,15 @@ export function fontEntryHasBoldStyle(entry: FontEntry | undefined | null): bool
   return !!entry && /\bbold\b/i.test(entry.label ?? "");
 }
 
+/** Whether a face is the bold file of the primary face, named "<primary> bold". */
+export function isPrimaryBoldFace(
+  entry: FontEntry | undefined | null,
+  primary: FontEntry | undefined | null,
+): boolean {
+  if (!entry || !primary) return false;
+  return entry.label.toLowerCase() === `${primary.label.toLowerCase()} bold`;
+}
+
 export function fontEntryHasItalicStyle(entry: FontEntry | undefined | null): boolean {
   return !!entry && /\b(italic|oblique)\b/i.test(entry.label ?? "");
 }

@@ -1,3 +1,4 @@
+import { isPrimaryBoldFace } from "./codepoint-utils";
 import { cursorSpan } from "./render-tick-cursor";
 import type { Color, WebGLState } from "../../renderer";
 import { fallbackEmScale } from "../../fonts";
@@ -217,7 +218,7 @@ export function buildWebGLTickContext(
 
   const scaleByFont = fontState.fonts.map((entry, idx) => {
     if (!entry?.font) return primaryScale;
-    if (idx === 0) return primaryScale;
+    if (idx === 0 || isPrimaryBoldFace(entry, primaryEntry)) return primaryScale;
     const baseScale = baseScaleByFont[idx] ?? primaryScale;
     const preserveNaturalSymbolScale = isSymbolFont(entry) && !isAppleSymbolsFont(entry);
     if (preserveNaturalSymbolScale) {

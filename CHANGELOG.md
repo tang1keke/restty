@@ -29,6 +29,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Draw IME preedit text on the grid, one character at a time, with the font and cell width it will have once committed. It hides the cells beneath and stays inside the row.
 - Extend cell backgrounds in the last column and row to the canvas edge, and size the canvas to the nearest physical pixel.
 - Keep the canvas's inline style when it is replaced to switch renderers.
+- Draw a bold face named after the primary font (`<name> bold`) at the primary font's scale instead of adjusting it as a fallback.
 
 ### Internal
 
