@@ -87,6 +87,11 @@ export type ResttyTerminalConfig = {
   maxSymbolAtlasScale?: number;
   /** Per-glyph scale overrides matched by regex. */
   fontScaleOverrides?: { match: RegExp; scale: number }[];
+  /**
+   * Fonts with proportional glyphs, matched by label. As the primary font, such a face
+   * gets cells the width of a common letter and its glyphs are centered in them.
+   */
+  proportionalFonts?: RegExp[];
   /** Scale factor applied to Nerd Font icons. */
   nerdIconScale?: number;
   /** Automatically resize the terminal on container/window changes (default true). */

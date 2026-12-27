@@ -22,6 +22,7 @@ export function createRuntimeFontRuntimeHelpers(options: CreateRuntimeFontRuntim
     getFontHinting,
     getFontHintTarget,
     fontScaleOverrides,
+    isProportionalFace,
     resolveGlyphPixelMode,
     atlasBitmapToRGBA,
     padAtlasRGBA,
@@ -63,6 +64,7 @@ export function createRuntimeFontRuntimeHelpers(options: CreateRuntimeFontRuntim
     ptyTransport,
     setNeedsRender,
     markSearchDirty,
+    isProportionalFace,
     shapeClusterWithFont: textHelpers.shapeClusterWithFont,
   });
 

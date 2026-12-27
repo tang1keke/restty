@@ -110,6 +110,7 @@ import {
 } from "./create-runtime/atlas-bitmap-utils";
 import { createShaderStageRuntime } from "./create-runtime/shader-stage-runtime";
 import { createColorGlyphAtlasHelpers } from "./create-runtime/font-runtime/color-glyph-atlas";
+import { createProportionalFaceTest } from "./create-runtime/font-runtime/proportional";
 import { normalizeOpacity } from "./create-runtime/render-opacity";
 import { createRuntimeInputHooks } from "./create-runtime/input-hooks";
 import { createPtyInputRuntime } from "./create-runtime/pty-input-runtime";
@@ -598,6 +599,10 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
   };
 
   const FONT_SCALE_OVERRIDES = terminal.fontScaleOverrides ?? [];
+  const isProportionalFace = createProportionalFaceTest(
+    fontState,
+    terminal.proportionalFonts ?? [],
+  );
 
   function applyFontSize(value) {
     if (!Number.isFinite(value)) return;
@@ -663,6 +668,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     getFontHinting: () => fontHinting,
     getFontHintTarget: () => fontHintTarget,
     fontScaleOverrides: FONT_SCALE_OVERRIDES,
+    isProportionalFace,
     resolveGlyphPixelMode,
     atlasBitmapToRGBA,
     padAtlasRGBA,
@@ -981,6 +987,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     getFontHintTarget: () => fontHintTarget,
     isSymbolFont,
     isColorEmojiFont,
+    isProportionalFace,
     fontAdvanceUnits,
     shapeClusterWithFont,
     fontMaxCellSpan,

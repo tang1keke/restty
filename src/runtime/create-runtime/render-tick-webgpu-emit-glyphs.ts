@@ -58,6 +58,8 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
       const glyphDataNearest = getGlyphData(targetMaps.nearest, fontIndex);
       const glyphDataLinear = getGlyphData(targetMaps.linear, fontIndex);
       let itemScale = scale;
+      const proportional =
+        !symbolLike && item.shaped.glyphs.length === 1 && deps.isProportionalFace(entry);
       if (!symbolConstraint) {
         if (item.forceFit && item.glyphWidthPx && maxWidth > 0) {
           const fit = maxWidth / item.glyphWidthPx;
@@ -65,7 +67,7 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
         }
         if (!symbolLike && fontIndex === 0) {
           const advancePx = item.shaped.advance * scale;
-          if (advancePx > maxWidth && advancePx > 0) {
+          if (!proportional && advancePx > maxWidth && advancePx > 0) {
             itemScale = scale * (maxWidth / advancePx);
           }
         }
@@ -101,6 +103,7 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
           gw = Math.max(1, Math.round(gw));
           gh = Math.max(1, Math.round(gh));
         }
+        if (proportional) gw = Math.min(gw, maxWidth);
         let x =
           item.x + item.xPad + (penX + glyph.xOffset) * itemScale + metrics.bearingX * bitmapScale;
         const centeredX = resolveFallbackGlyphCenterX({
@@ -111,7 +114,8 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
           glyphCount: item.shaped.glyphs.length,
           symbolLike,
         });
-        if (centeredX !== null) x = centeredX;
+        if (proportional) x = item.x + Math.floor((maxWidth - gw) / 2);
+        else if (centeredX !== null) x = centeredX;
         const minX = item.x;
         const maxX = item.x + maxWidth;
         if (x < minX) x = minX;

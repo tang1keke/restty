@@ -110,6 +110,7 @@ export type CreateRuntimeFontRuntimeHelpersOptions = {
   getFontHinting: () => boolean;
   getFontHintTarget: () => ResttyFontHintTarget;
   fontScaleOverrides: Array<{ match: RegExp; scale: number }>;
+  isProportionalFace: (entry: FontEntry) => boolean;
   resolveGlyphPixelMode: ResolveGlyphPixelMode;
   atlasBitmapToRGBA: AtlasBitmapToRGBA;
   padAtlasRGBA: PadAtlasRGBAFn;

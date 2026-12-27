@@ -1,5 +1,6 @@
 import { resetFontEntry } from "../../../fonts";
 import { fontHeightUnits } from "../../../grid";
+import { proportionalCellAdvance } from "./proportional";
 import type { CellMetrics } from "./types";
 import type { CreateFontRuntimeGridHelpersOptions } from "./grid.types";
 
@@ -17,6 +18,7 @@ export function createFontRuntimeGridHelpers(options: CreateFontRuntimeGridHelpe
     ptyTransport,
     setNeedsRender,
     markSearchDirty,
+    isProportionalFace,
     shapeClusterWithFont,
   } = options;
 
@@ -30,7 +32,9 @@ export function createFontRuntimeGridHelpers(options: CreateFontRuntimeGridHelpe
       glyphId !== undefined && glyphId !== null
         ? primary.font.advanceWidth(glyphId)
         : shapeClusterWithFont(primary, "M").advance;
-    const cellW = Math.max(1, Math.round(advanceUnits * scale));
+    const cellW = isProportionalFace(primary)
+      ? Math.max(1, Math.ceil(proportionalCellAdvance(primary.font) * scale - 1e-6))
+      : Math.max(1, Math.round(advanceUnits * scale));
     const lineHeight = fontHeightUnits(primary.font) * scale;
     const cellH = Math.max(1, Math.round(lineHeight));
     const baselineOffset = primary.font.ascender * scale;

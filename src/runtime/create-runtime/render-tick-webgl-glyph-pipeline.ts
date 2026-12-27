@@ -203,6 +203,8 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
         const symbolLike = item.symbolLike;
         const symbolConstraint = item.symbolConstraint;
         let itemScale = scale;
+        const proportional =
+          !symbolLike && item.shaped.glyphs.length === 1 && deps.isProportionalFace(entry);
         if (!symbolConstraint) {
           if (item.forceFit && item.glyphWidthPx && maxWidth > 0) {
             const fit = maxWidth / item.glyphWidthPx;
@@ -210,7 +212,7 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
           }
           if (!symbolLike && fontIndex === 0) {
             const advancePx = item.shaped.advance * scale;
-            if (advancePx > maxWidth && advancePx > 0) {
+            if (!proportional && advancePx > maxWidth && advancePx > 0) {
               itemScale = scale * (maxWidth / advancePx);
             }
           }
@@ -246,6 +248,7 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
             gw = Math.round(gw);
             gh = Math.round(gh);
           }
+          if (proportional) gw = Math.min(gw, maxWidth);
           let x =
             item.x +
             item.xPad +
@@ -259,7 +262,8 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
             glyphCount: item.shaped.glyphs.length,
             symbolLike,
           });
-          if (centeredX !== null) x = centeredX;
+          if (proportional) x = item.x + Math.floor((maxWidth - gw) / 2);
+          else if (centeredX !== null) x = centeredX;
           const minX = item.x;
           const maxX = item.x + maxWidth;
           if (x < minX) x = minX;

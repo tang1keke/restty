@@ -117,6 +117,7 @@ export type SharedTickDeps = {
   getFontHintTarget: () => ResttyFontHintTarget;
   isSymbolFont: (entry: FontEntry) => boolean;
   isColorEmojiFont: (entry: FontEntry) => boolean;
+  isProportionalFace: (entry: FontEntry) => boolean;
   fontAdvanceUnits: (
     entry: FontEntry,
     shapeClusterWithFont: (entry: FontEntry, text: string) => ShapedCluster,
