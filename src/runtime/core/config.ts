@@ -103,7 +103,8 @@ export type ResttyTerminalConfig = {
   autoResize?: boolean;
   /**
    * Limit the canvas backing size in physical pixels. A larger terminal is drawn at a
-   * lower pixel ratio and scaled by the browser.
+   * lower pixel ratio and scaled by the browser. A grid set with `resize(cols, rows)`
+   * keeps its size and gets smaller cells.
    */
   maxCanvasSize?: { dimension: number; area: number };
   /** Show the centered cols x rows badge while resizing (default true). */

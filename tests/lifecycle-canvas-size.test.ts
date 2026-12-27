@@ -96,6 +96,61 @@ test("maxCanvasSize lowers the pixel ratio of a canvas that exceeds it", () => {
     const limited = measure(1500, 1500);
     expect(limited.width * limited.height).toBeLessThanOrEqual(4_000_000);
     expect(limited.width).toBeGreaterThan(1990);
+    // Within the area at pixel ratio 2, but not once both sides are rounded up.
+    const rounded = measure(500.296875, 1998.796875);
+    expect(rounded).toEqual({ width: 1000, height: 3997, dpr: 2 });
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "window", saved);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("maxCanvasSize lowers the font size of a grid that exceeds it, and only then", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { devicePixelRatio: 2 } });
+  try {
+    let dpr = 2;
+    const limit = { dimension: 4096, area: 4_000_000 };
+    const canvas = { width: 0, height: 0 };
+    const metrics = () => {
+      const fontSizePx = Math.max(1, Math.round(15 * dpr));
+      return {
+        fontSizePx,
+        cellW: Math.max(1, Math.round(fontSizePx * 0.5)),
+        cellH: Math.max(1, Math.round(fontSizePx * 1.07)),
+      };
+    };
+    const { resize } = createLifecycleCanvasHandlers({
+      maxCanvasSize: limit,
+      getCanvas: () => canvas,
+      getCurrentDpr: () => dpr,
+      setCurrentDpr: (value: number) => {
+        dpr = value;
+      },
+      resizeState: {},
+      computeCellMetrics: metrics,
+      updateGrid() {},
+      markNeedsRender() {},
+      resetLastRenderTime() {},
+    } as never);
+
+    for (const [cols, rows] of [
+      [600, 100],
+      [80, 200],
+      [240, 100],
+      [2000, 2],
+    ]) {
+      resize(cols, rows);
+      expect(canvas.width).toBeLessThanOrEqual(limit.dimension);
+      expect(canvas.height).toBeLessThanOrEqual(limit.dimension);
+      expect(canvas.width * canvas.height).toBeLessThanOrEqual(limit.area);
+      expect(dpr).toBeLessThan(2);
+      const { cellW, cellH } = metrics();
+      expect([canvas.width / cellW, canvas.height / cellH]).toEqual([cols, rows]);
+    }
+
+    resize(80, 24);
+    expect([canvas.width, canvas.height, dpr]).toEqual([1200, 768, 2]);
   } finally {
     if (saved) Object.defineProperty(globalThis, "window", saved);
     else Reflect.deleteProperty(globalThis, "window");
