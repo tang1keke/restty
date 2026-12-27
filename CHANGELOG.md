@@ -21,6 +21,8 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Count VT and FF as line feeds in cursor position replies.
 - Focusing the terminal again no longer interrupts an IME composition, and a composition that ends with empty event data is sent from the input value.
 - Report one focus-in when the terminal gains focus and one focus-out when it loses it, including when the window does.
+- Send Shift, Alt and Ctrl with F1-F12, Page Up, Page Down, Insert and Delete, send Alt+character as ESC plus the character, and use the physical key for Ctrl and Alt chords on non-Latin layouts.
+- Send Ctrl+Shift+letter as `CSI u` with its modifiers instead of the bare control character, matching Ghostty. Ctrl+Shift+Z no longer suspends the program.
 
 ### Internal
 
