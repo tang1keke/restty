@@ -699,6 +699,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     attachCanvasEvents,
     attachWindowEvents,
     autoResize,
+    maxCanvasSize: terminal.maxCanvasSize,
     imeInput,
     cleanupFns,
     cleanupCanvasFns,

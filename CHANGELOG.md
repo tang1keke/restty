@@ -19,6 +19,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Add the `programClipboardAccess` terminal option; `false` ignores OSC 52 clipboard reads and writes.
 - Add the `clipboardShortcuts` terminal option; `"ctrl-shift"` keeps Ctrl+C and Ctrl+V for the program.
 - Add the `keyboardTarget` mount option to handle keys on an element instead of the window.
+- Add the `maxCanvasSize` terminal option to limit the canvas backing size.
 
 ### Fixes
 

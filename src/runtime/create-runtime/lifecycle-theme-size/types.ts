@@ -38,6 +38,7 @@ export type LifecycleThemeSizeDeps = {
   attachCanvasEvents: boolean;
   attachWindowEvents: boolean;
   autoResize: boolean;
+  maxCanvasSize?: { dimension: number; area: number };
   imeInput: HTMLTextAreaElement | null;
   cleanupFns: Array<() => void>;
   cleanupCanvasFns: Array<() => void>;

@@ -81,17 +81,31 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
     deps.setShaderStagesDirty(true);
   }
 
+  function resolvePixelRatio(width: number, height: number): number {
+    const dpr = window.devicePixelRatio || 1;
+    const limit = deps.maxCanvasSize;
+    if (!limit) return dpr;
+    return Math.min(
+      dpr,
+      limit.dimension / width,
+      limit.dimension / height,
+      Math.sqrt(limit.area / (width * height)),
+    );
+  }
+
   function updateSize(force = false) {
     const canvas = deps.getCanvas();
-    const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       // A font change can require a new grid even if the canvas returns at the same size.
       pendingRefresh ||= force;
       return;
     }
-    const nextWidth = Math.max(1, Math.round(rect.width * dpr));
-    const nextHeight = Math.max(1, Math.round(rect.height * dpr));
+    const dpr = resolvePixelRatio(rect.width, rect.height);
+    // A limited size must not round up past its limit.
+    const toPixels = dpr < (window.devicePixelRatio || 1) ? Math.floor : Math.round;
+    const nextWidth = Math.max(1, toPixels(rect.width * dpr));
+    const nextHeight = Math.max(1, toPixels(rect.height * dpr));
     const sizeChanged =
       nextWidth !== canvas.width || nextHeight !== canvas.height || dpr !== deps.getCurrentDpr();
     if (!sizeChanged && !force && !pendingRefresh) return;

@@ -101,6 +101,11 @@ export type ResttyTerminalConfig = {
   nerdIconScale?: number;
   /** Automatically resize the terminal on container/window changes (default true). */
   autoResize?: boolean;
+  /**
+   * Limit the canvas backing size in physical pixels. A larger terminal is drawn at a
+   * lower pixel ratio and scaled by the browser.
+   */
+  maxCanvasSize?: { dimension: number; area: number };
   /** Show the centered cols x rows badge while resizing (default true). */
   showResizeOverlay?: boolean;
   /**

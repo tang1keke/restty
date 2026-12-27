@@ -67,3 +67,37 @@ test("a fractional device pixel ratio keeps every physical pixel of the canvas",
     else Reflect.deleteProperty(globalThis, "window");
   }
 });
+
+test("maxCanvasSize lowers the pixel ratio of a canvas that exceeds it", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { devicePixelRatio: 2 } });
+  try {
+    const measure = (width: number, height: number) => {
+      let dpr = 0;
+      const canvas = { width: 0, height: 0, getBoundingClientRect: () => ({ width, height }) };
+      const { updateSize } = createLifecycleCanvasHandlers({
+        maxCanvasSize: { dimension: 4096, area: 4_000_000 },
+        getCanvas: () => canvas,
+        getCurrentDpr: () => dpr,
+        setCurrentDpr: (value: number) => {
+          dpr = value;
+        },
+        resizeState: {},
+        computeCellMetrics: () => null,
+        updateGrid() {},
+        markNeedsRender() {},
+        resetLastRenderTime() {},
+      } as never);
+      updateSize();
+      return { width: canvas.width, height: canvas.height, dpr };
+    };
+    expect(measure(800, 600)).toEqual({ width: 1600, height: 1200, dpr: 2 });
+    expect(measure(4096, 100)).toEqual({ width: 4096, height: 100, dpr: 1 });
+    const limited = measure(1500, 1500);
+    expect(limited.width * limited.height).toBeLessThanOrEqual(4_000_000);
+    expect(limited.width).toBeGreaterThan(1990);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "window", saved);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
