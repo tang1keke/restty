@@ -19,6 +19,8 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Limit how much of an unfinished CSI or OSC sequence is buffered, and resume output after a cancelled or oversized one.
 - Keep an unfinished escape sequence intact when a synchronized update times out.
 - Count VT and FF as line feeds in cursor position replies.
+- Focusing the terminal again no longer interrupts an IME composition, and a composition that ends with empty event data is sent from the input value.
+- Report one focus-in when the terminal gains focus and one focus-out when it loses it, including when the window does.
 
 ### Internal
 
