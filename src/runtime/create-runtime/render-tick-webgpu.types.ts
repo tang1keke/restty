@@ -13,7 +13,7 @@ import type {
   SearchViewportMatch,
 } from "../../wasm";
 import type { KittyDrawPlan, KittyDrawSlice } from "./kitty-render-runtime.types";
-import type { ResttyFontHintTarget } from "../core/models";
+import type { ResttyFontHintTarget, ResttyTerminalOpacity } from "../core/models";
 
 export type CursorPosition = {
   col: number;
@@ -281,6 +281,8 @@ export type SharedTickDeps = {
     } | null,
   ) => boolean;
   defaultBg: Color;
+  /** Opacity of a translucent canvas, or null for an opaque one. */
+  opacity: ResttyTerminalOpacity | null;
   decodePackedRGBA: (packed: number) => Color;
   cursorFallback: Color;
   scrollbarState: { lastTotal: number; lastOffset: number; lastLen: number };

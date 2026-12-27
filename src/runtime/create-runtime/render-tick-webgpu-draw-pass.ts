@@ -1,4 +1,10 @@
 import { emitWebGPUQueuedGlyphs } from "./render-tick-webgpu-emit-glyphs";
+import {
+  flattenCellBackgrounds,
+  resolveClearColor,
+  scaleGlyphAlpha,
+  scaleRectAlpha,
+} from "./render-opacity";
 import type { DrawWebGPUFrameParams } from "./render-tick-webgpu.types";
 
 export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
@@ -154,12 +160,15 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
 
   const presentView = context.getCurrentTexture().createView();
   const mainView = hasShaderStages && stageTargets ? stageTargets.sceneView : presentView;
+  const foreground = deps.opacity?.foreground ?? 1;
+  const background = deps.opacity?.background ?? 1;
+  const clear = resolveClearColor(clearColor, deps.opacity);
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginRenderPass({
     colorAttachments: [
       {
         view: mainView,
-        clearValue: { r: clearColor[0], g: clearColor[1], b: clearColor[2], a: clearColor[3] },
+        clearValue: { r: clear[0], g: clear[1], b: clear[2], a: clear[3] },
         loadOp: "clear",
         storeOp: "store",
       },
@@ -185,6 +194,11 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     }
   };
 
+  const rectCellBatches: Array<{
+    array: Float32Array;
+    offset: number;
+    instances: number;
+  }> = [];
   const rectBaseBatches: Array<{
     array: Float32Array;
     offset: number;
@@ -209,12 +223,12 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     });
   };
 
-  pushRectBatch(rectBaseBatches, frame.bgData);
-  pushRectBatch(rectBaseBatches, frame.selectionData);
-  pushRectBatch(rectDecorBatches, frame.underlineData);
-  pushRectBatch(rectDecorBatches, frame.fgRectData);
-  pushRectBatch(rectTopBatches, frame.cursorData);
-  pushRectBatch(rectTopBatches, frame.overlayData);
+  pushRectBatch(rectCellBatches, flattenCellBackgrounds(frame.bgData, clearColor, background));
+  pushRectBatch(rectBaseBatches, scaleRectAlpha(frame.selectionData, background));
+  pushRectBatch(rectDecorBatches, scaleRectAlpha(frame.underlineData, foreground));
+  pushRectBatch(rectDecorBatches, scaleRectAlpha(frame.fgRectData, foreground));
+  pushRectBatch(rectTopBatches, scaleRectAlpha(frame.cursorData, foreground));
+  pushRectBatch(rectTopBatches, scaleRectAlpha(frame.overlayData, foreground));
 
   type GlyphBatch = {
     array: Float32Array;
@@ -232,7 +246,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     const atlasState = state.glyphAtlases?.get(fontIndex);
     if (!atlasState?.bindGroupNearest) continue;
     glyphMainBatches.push({
-      array: new Float32Array(glyphData),
+      array: new Float32Array(scaleGlyphAlpha(glyphData, foreground)),
       offset: 0,
       instances: glyphData.length / GLYPH_INSTANCE_FLOATS,
       pipeline: state.glyphPipelineNearest,
@@ -245,7 +259,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     const atlasState = state.glyphAtlases?.get(fontIndex);
     if (!atlasState?.bindGroupLinear) continue;
     glyphMainBatches.push({
-      array: new Float32Array(glyphData),
+      array: new Float32Array(scaleGlyphAlpha(glyphData, foreground)),
       offset: 0,
       instances: glyphData.length / GLYPH_INSTANCE_FLOATS,
       pipeline: state.glyphPipeline,
@@ -258,7 +272,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     const atlasState = state.glyphAtlases?.get(fontIndex);
     if (!atlasState?.bindGroupNearest) continue;
     glyphOverlayBatches.push({
-      array: new Float32Array(glyphData),
+      array: new Float32Array(scaleGlyphAlpha(glyphData, foreground)),
       offset: 0,
       instances: glyphData.length / GLYPH_INSTANCE_FLOATS,
       pipeline: state.glyphPipelineNearest,
@@ -271,7 +285,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     const atlasState = state.glyphAtlases?.get(fontIndex);
     if (!atlasState?.bindGroupLinear) continue;
     glyphOverlayBatches.push({
-      array: new Float32Array(glyphData),
+      array: new Float32Array(scaleGlyphAlpha(glyphData, foreground)),
       offset: 0,
       instances: glyphData.length / GLYPH_INSTANCE_FLOATS,
       pipeline: state.glyphPipeline,
@@ -289,7 +303,7 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     const flush = () => {
       if (!currentBindGroup || !currentData.length) return;
       target.push({
-        array: new Float32Array(currentData),
+        array: new Float32Array(scaleGlyphAlpha(currentData, foreground)),
         offset: 0,
         instances: currentData.length / GLYPH_INSTANCE_FLOATS,
         pipeline: state.glyphPipeline,
@@ -336,7 +350,12 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
   pushKittyBatches(kittyUnderlayBatches, kittyPlan.underlay);
   pushKittyBatches(kittyOverlayBatches, kittyPlan.overlay);
 
-  uploadInstanceBatches("rect", [...rectBaseBatches, ...rectDecorBatches, ...rectTopBatches]);
+  uploadInstanceBatches("rect", [
+    ...rectCellBatches,
+    ...rectBaseBatches,
+    ...rectDecorBatches,
+    ...rectTopBatches,
+  ]);
   uploadInstanceBatches("glyph", [
     ...glyphMainBatches,
     ...glyphOverlayBatches,
@@ -351,9 +370,10 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
       offset: number;
       instances: number;
     }>,
+    pipeline = state.rectPipeline,
   ) => {
     if (!batches.length) return;
-    pass.setPipeline(state.rectPipeline);
+    pass.setPipeline(pipeline);
     pass.setBindGroup(0, state.rectBindGroup);
     for (const batch of batches) {
       pass.setVertexBuffer(1, state.rectInstanceBuffer, batch.offset, batch.array.byteLength);
@@ -378,6 +398,10 @@ export function drawWebGPUFrame(params: DrawWebGPUFrameParams) {
     }
   };
 
+  drawRectBatches(
+    rectCellBatches,
+    background !== 1 ? state.rectReplacePipeline : state.rectPipeline,
+  );
   drawRectBatches(rectBaseBatches);
   drawGlyphBatches(kittyUnderlayBatches);
   drawRectBatches(rectDecorBatches);

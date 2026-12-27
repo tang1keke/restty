@@ -99,6 +99,7 @@ export function createRuntimeController(options: RuntimeControllerOptions): Runt
     destroyWebGLStageTargets: lifecycleDeps.destroyWebGLStageTargets,
     handleSearchWasmReset: hooks.handleSearchWasmReset,
     internalState,
+    transparent: render.transparent,
     maxScrollbackBytes,
     loop,
   });

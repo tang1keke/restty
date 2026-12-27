@@ -40,6 +40,7 @@ type RuntimeControllerLifecycleOptions = {
   destroyWebGLStageTargets: (state?: WebGLState) => void;
   handleSearchWasmReset: () => void;
   internalState: RuntimeControllerInternalState;
+  transparent: boolean;
   maxScrollbackBytes: number;
   loop: (state: WebGPUState | WebGLState) => void;
 };
@@ -79,6 +80,7 @@ export function createRuntimeControllerLifecycle(
     destroyWebGLStageTargets,
     handleSearchWasmReset,
     internalState,
+    transparent,
     maxScrollbackBytes,
     loop,
   } = options;
@@ -201,7 +203,7 @@ export function createRuntimeControllerLifecycle(
           if (!isCurrentLifecycleEpoch(initEpoch)) return;
         }
         const canvas = getCanvas();
-        const gpuCore = await session.getWebGPUCore(canvas);
+        const gpuCore = await session.getWebGPUCore(canvas, { transparent });
         if (!isCurrentLifecycleEpoch(initEpoch)) return;
         const gpuState = gpuCore ? await initWebGPU(canvas, { core: gpuCore }) : null;
         if (!isCurrentLifecycleEpoch(initEpoch)) return;
@@ -218,7 +220,7 @@ export function createRuntimeControllerLifecycle(
           gpuState.context.configure({
             device: gpuState.device,
             format: gpuState.format,
-            alphaMode: "opaque",
+            alphaMode: gpuState.alphaMode,
           });
           rebuildWebGPUShaderStages(gpuState);
           setShaderStagesDirty(false);
@@ -238,7 +240,7 @@ export function createRuntimeControllerLifecycle(
           if (!isCurrentLifecycleEpoch(initEpoch)) return;
         }
         const canvas = getCanvas();
-        const glState = initWebGL(canvas);
+        const glState = initWebGL(canvas, { transparent });
         if (!isCurrentLifecycleEpoch(initEpoch)) return;
         if (glState) {
           internalState.backend = "webgl2";

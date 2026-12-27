@@ -183,7 +183,7 @@ export function emitWebGPUQueuedGlyphs(params: EmitWebGPUQueuedGlyphsParams) {
             item.fg[0],
             item.fg[1],
             item.fg[2],
-            item.fg[3],
+            colorGlyph ? 1 : item.fg[3],
             bg[0],
             bg[1],
             bg[2],

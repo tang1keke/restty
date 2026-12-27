@@ -1,6 +1,7 @@
 import type { GlyphQueueItem } from "./render-tick-webgpu.types";
 import type { WebGLTickContext } from "./render-tick-webgl.types";
 import { resolveFallbackGlyphCenterX } from "../fonts/fallback-layout";
+import { flattenCellBackgrounds, scaleGlyphAlpha, scaleRectAlpha } from "./render-opacity";
 
 export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
   const {
@@ -330,7 +331,7 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
               item.fg[0],
               item.fg[1],
               item.fg[2],
-              item.fg[3],
+              colorGlyph ? 1 : item.fg[3],
               bg[0],
               bg[1],
               bg[2],
@@ -360,7 +361,9 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
   const kittyPlacements = wasm && wasmHandle ? wasm.getKittyPlacements(wasmHandle) : [];
   const kittyPlan = collectKittyDrawPlan(kittyPlacements, cellW, cellH);
 
-  const drawRects = (data: number[]) => {
+  const foreground = deps.opacity?.foreground ?? 1;
+  const background = deps.opacity?.background ?? 1;
+  const drawRects = (data: number[], replace = false) => {
     if (!data.length) return;
     const rectArray = new Float32Array(data);
     ensureGLInstanceBuffer(state, "rect", rectArray.byteLength);
@@ -370,7 +373,7 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
     gl.useProgram(state.rectProgram);
     gl.uniform2f(state.rectResolutionLoc, canvas.width, canvas.height);
     gl.uniform2f(state.rectBlendLoc, useLinearBlending ? 1 : 0, useLinearCorrection ? 1 : 0);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFunc(gl.ONE, replace ? gl.ZERO : gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, data.length / 8);
     gl.bindVertexArray(null);
   };
@@ -379,7 +382,7 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
     if (!data.length) return;
     const atlasState = state.glyphAtlases.get(fontIndex);
     if (!atlasState) return;
-    const glyphArray = new Float32Array(data);
+    const glyphArray = new Float32Array(scaleGlyphAlpha(data, foreground));
     ensureGLInstanceBuffer(state, "glyph", glyphArray.byteLength);
     gl.bindVertexArray(state.glyphVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, state.glyphInstanceBuffer);
@@ -399,7 +402,7 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
     if (!slices.length) return;
     const flush = (texture: WebGLTexture, data: number[]) => {
       if (!data.length) return;
-      const glyphArray = new Float32Array(data);
+      const glyphArray = new Float32Array(scaleGlyphAlpha(data, foreground));
       ensureGLInstanceBuffer(state, "glyph", glyphArray.byteLength);
       gl.bindVertexArray(state.glyphVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, state.glyphInstanceBuffer);
@@ -457,19 +460,19 @@ export function renderWebGLGlyphPipeline(ctx: WebGLTickContext) {
     }
   };
 
-  drawRects(bgData);
-  drawRects(selectionData);
+  drawRects(flattenCellBackgrounds(bgData, defaultBg, background), background !== 1);
+  drawRects(scaleRectAlpha(selectionData, background));
   drawKittySlices(kittyPlan.underlay);
-  drawRects(underlineData);
-  drawRects(fgRectData);
+  drawRects(scaleRectAlpha(underlineData, foreground));
+  drawRects(scaleRectAlpha(fgRectData, foreground));
 
   for (const [fontIndex, glyphData] of glyphDataByFont.entries()) {
     drawGlyphs(fontIndex, glyphData);
   }
 
   drawKittySlices(kittyPlan.overlay);
-  drawRects(cursorData);
-  drawRects(overlayData);
+  drawRects(scaleRectAlpha(cursorData, foreground));
+  drawRects(scaleRectAlpha(overlayData, foreground));
 
   for (const [fontIndex, glyphData] of overlayGlyphDataByFont.entries()) {
     drawGlyphs(fontIndex, glyphData);

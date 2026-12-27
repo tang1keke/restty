@@ -1,3 +1,4 @@
+import { resolveClearColor } from "./render-opacity";
 import { isPrimaryBoldFace } from "./codepoint-utils";
 import { cursorSpan } from "./render-tick-cursor";
 import type { Color, WebGLState } from "../../renderer";
@@ -73,7 +74,8 @@ export function buildWebGLTickContext(
     gl.FRAMEBUFFER,
     hasShaderStages && stageTargets ? stageTargets.sceneFramebuffer : null,
   );
-  gl.clearColor(defaultBg[0], defaultBg[1], defaultBg[2], defaultBg[3]);
+  const clearColor = resolveClearColor(defaultBg, deps.opacity);
+  gl.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
   gl.clear(gl.COLOR_BUFFER_BIT);
 
   updateGrid();

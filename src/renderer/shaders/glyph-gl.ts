@@ -85,7 +85,7 @@ void main() {
       color.rgb = srgbToLinear(color.rgb);
     }
     color.rgb *= color.a;
-    fragColor = color;
+    fragColor = color * v_color.a;
     return;
   }
 

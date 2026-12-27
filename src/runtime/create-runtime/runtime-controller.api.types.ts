@@ -33,6 +33,7 @@ export type RuntimeControllerPublicCapabilities = {
     | "setFontHintTarget"
     | "setFonts"
     | "resetTheme"
+    | "setOpacity"
   >;
   search: ResttyRuntimeSearchApi;
   interaction: Pick<ResttyRuntimeInteractionApi, "resize" | "focus" | "blur" | "updateSize">;
@@ -84,6 +85,7 @@ export type RuntimeControllerHookDeps = {
 
 export type RuntimeControllerRenderDeps = {
   initialPreferredRenderer: PreferredRenderer;
+  transparent: boolean;
   CURSOR_BLINK_MS: number;
   RESIZE_ACTIVE_MS: number;
   BACKGROUND_RENDER_FPS: number;

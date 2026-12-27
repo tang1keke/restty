@@ -25,7 +25,7 @@ export function configureContext(state: WebGPUState): void {
   state.context.configure({
     device: state.device,
     format: state.format,
-    alphaMode: "opaque",
+    alphaMode: state.alphaMode,
   });
 }
 

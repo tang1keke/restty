@@ -13,6 +13,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 ### Features
 
 - Support xterm's modifyOtherKeys state 2 (`CSI > 4 ; 2 m`), so programs that ask for it, such as tmux with `extended-keys`, can tell Shift+Enter, Ctrl+Tab or Ctrl+digit apart.
+- Add the `opacity` terminal option and `terminal.setOpacity()` for a translucent canvas with separate foreground and background opacity.
 
 ### Fixes
 

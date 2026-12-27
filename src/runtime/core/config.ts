@@ -4,6 +4,7 @@ import type {
   ResttyFontHintTarget,
   ResttyFontInput,
   ResttyShaderStage,
+  ResttyTerminalOpacity,
   ResttyTouchSelectionMode,
 } from "./models";
 import type { ResttyRuntimeCallbacks, ResttyRuntimeSession } from "./resources";
@@ -73,6 +74,11 @@ export type ResttyTerminalConfig = {
    * - linear-corrected: linear-space with gamma correction
    */
   alphaBlending?: "native" | "linear" | "linear-corrected";
+  /**
+   * Render to a translucent canvas with this opacity, composited by the page.
+   * Omit for an opaque canvas. Blending is then done in sRGB on WebGPU.
+   */
+  opacity?: ResttyTerminalOpacity;
   /** Ordered terminal fonts. Omit to use the built-in local-first fallback chain. */
   fonts?: ResttyFontInput[];
   /** Initial Ghostty-compatible color theme applied before the runtime becomes ready. */

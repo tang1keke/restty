@@ -110,6 +110,7 @@ import {
 } from "./create-runtime/atlas-bitmap-utils";
 import { createShaderStageRuntime } from "./create-runtime/shader-stage-runtime";
 import { createColorGlyphAtlasHelpers } from "./create-runtime/font-runtime/color-glyph-atlas";
+import { normalizeOpacity } from "./create-runtime/render-opacity";
 import { createRuntimeInputHooks } from "./create-runtime/input-hooks";
 import { createPtyInputRuntime } from "./create-runtime/pty-input-runtime";
 import { createRuntimeInteraction } from "./create-runtime/interaction-runtime";
@@ -147,6 +148,7 @@ export type {
   ResttyShaderStageMode,
   ResttyShaderStageBackend,
   ResttyShaderStageSource,
+  ResttyTerminalOpacity,
   ResttyRuntimeEvent,
   ResttyRuntimeLifecycleState,
 } from "./types";
@@ -235,6 +237,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     ? Number(terminal.nerdIconScale)
     : 1.0;
   const alphaBlending: AlphaBlendingMode = terminal.alphaBlending ?? "linear-corrected";
+  let opacity = terminal.opacity ? normalizeOpacity(terminal.opacity) : null;
   const cleanupFns: Array<() => void> = [];
   const cleanupCanvasFns: Array<() => void> = [];
   const runtimeEvents = createRuntimeEventHub();
@@ -817,6 +820,12 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     }
   }
 
+  function setOpacity(value: ResttyTerminalOpacity) {
+    if (!opacity) return;
+    opacity = normalizeOpacity(value);
+    needsRender = true;
+  }
+
   async function setFonts(fonts: ResttyFontInput[]) {
     configuredFonts = resolveFontInputs(fonts);
     fontPromise = null;
@@ -936,6 +945,9 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     srgbToLinearColor,
     get defaultBg() {
       return defaultBg;
+    },
+    get opacity() {
+      return opacity;
     },
     reportTermSize,
     resolveCursorPosition,
@@ -1169,6 +1181,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     },
     render: {
       initialPreferredRenderer: terminal.renderer ?? "auto",
+      transparent: opacity !== null,
       CURSOR_BLINK_MS,
       RESIZE_ACTIVE_MS,
       BACKGROUND_RENDER_FPS,
@@ -1202,6 +1215,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
       setFontHintTarget,
       setFonts,
       resetTheme,
+      setOpacity,
     },
     search: {
       setQuery: searchRuntime.setQuery,

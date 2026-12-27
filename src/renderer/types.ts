@@ -10,7 +10,10 @@ export type WebGPUState = {
   context: GPUCanvasContext;
   format: GPUTextureFormat;
   srgbSwapchain: boolean;
+  alphaMode: GPUCanvasAlphaMode;
   rectPipeline: GPURenderPipeline;
+  /** Rect pipeline that overwrites the target instead of blending. */
+  rectReplacePipeline: GPURenderPipeline;
   glyphPipeline: GPURenderPipeline;
   glyphPipelineNearest: GPURenderPipeline;
   vertexBuffer: GPUBuffer;
@@ -23,6 +26,12 @@ export type WebGPUState = {
   glyphAtlases: Map<number, AtlasState>;
 };
 
+/** How a WebGPU core is set up. */
+export type WebGPUCoreOptions = {
+  /** Render premultiplied pixels to a translucent canvas. */
+  transparent?: boolean;
+};
+
 /**
  * Shared WebGPU objects needed by sub-renderers (device, format, pipelines, vertex buffer).
  */
@@ -30,7 +39,10 @@ export type WebGPUCoreState = {
   device: GPUDevice;
   format: GPUTextureFormat;
   srgbSwapchain: boolean;
+  alphaMode: GPUCanvasAlphaMode;
   rectPipeline: GPURenderPipeline;
+  /** Rect pipeline that overwrites the target instead of blending. */
+  rectReplacePipeline: GPURenderPipeline;
   glyphPipeline: GPURenderPipeline;
   glyphPipelineNearest: GPURenderPipeline;
   vertexBuffer: GPUBuffer;

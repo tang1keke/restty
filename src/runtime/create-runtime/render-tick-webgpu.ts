@@ -1,3 +1,4 @@
+import { resolveClearColor } from "./render-opacity";
 import { cursorSpan } from "./render-tick-cursor";
 import type { WebGPUState } from "../../renderer";
 import { collectWebGPUCellPass } from "./render-tick-webgpu-cell-pass";
@@ -57,7 +58,10 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
       return;
     }
     const { useLinearBlending } = resolveBlendFlags(alphaBlending, "webgpu", state);
-    const clearColor = useLinearBlending ? srgbToLinearColor(defaultBg) : defaultBg;
+    const clearColor = resolveClearColor(
+      useLinearBlending ? srgbToLinearColor(defaultBg) : defaultBg,
+      deps.opacity,
+    );
     const encoder = device.createCommandEncoder();
     const presentView = context.getCurrentTexture().createView();
     const pass = encoder.beginRenderPass({

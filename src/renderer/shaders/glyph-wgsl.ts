@@ -89,7 +89,7 @@ fn fsMain(input: VSOut) -> @location(0) vec4f {
     if (useLinear) {
       color = vec4f(srgbToLinear3(color.rgb), color.a);
     }
-    return vec4f(color.rgb * color.a, color.a);
+    return vec4f(color.rgb * color.a, color.a) * input.color.a;
   }
 
   var alpha = atlasSample.a;
@@ -208,7 +208,7 @@ fn fsMain(input: VSOut) -> @location(0) vec4f {
     if (useLinear) {
       color = vec4f(srgbToLinear3(color.rgb), color.a);
     }
-    return vec4f(color.rgb * color.a, color.a);
+    return vec4f(color.rgb * color.a, color.a) * input.color.a;
   }
 
   var alpha = atlasSample.a;
