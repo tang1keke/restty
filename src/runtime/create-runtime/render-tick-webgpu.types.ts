@@ -253,15 +253,9 @@ export type SharedTickDeps = {
   resolveSymbolConstraint: (cp: number) => NerdConstraint | null;
   isGraphicsElement: (cp: number) => boolean;
   glyphWidthUnits: (entry: FontEntry, glyphId: number) => number;
-  fitTextTailToWidth: (
-    text: string,
-    maxWidth: number,
-    measure: (value: string) => number,
-  ) => { text: string; widthPx: number; offset: number };
   PREEDIT_BG: Color;
   PREEDIT_UL: Color;
   PREEDIT_ACTIVE_BG: Color;
-  PREEDIT_CARET: Color;
   PREEDIT_FG: Color;
   resizeState: { lastAt: number; cols: number; rows: number };
   RESIZE_OVERLAY_HOLD_MS: number;

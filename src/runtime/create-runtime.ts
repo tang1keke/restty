@@ -40,7 +40,6 @@ import {
   PREEDIT_ACTIVE_BG,
   PREEDIT_FG,
   PREEDIT_UL,
-  PREEDIT_CARET,
   resolveImeAnchor,
   syncImeInputTypography,
 } from "../ime";
@@ -65,7 +64,7 @@ import type {
   ResttyFontResourceLease,
 } from "./core/resources";
 import { getDefaultResttyRuntimeSession } from "./core/session";
-import { fitTextTailToWidth, openLink } from "./create-runtime/runtime-io-utils";
+import { openLink } from "./create-runtime/runtime-io-utils";
 import {
   drawUnderlineStyle,
   drawStrikethrough,
@@ -1033,11 +1032,9 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     resolveSymbolConstraint,
     isGraphicsElement,
     glyphWidthUnits,
-    fitTextTailToWidth,
     PREEDIT_BG,
     PREEDIT_UL,
     PREEDIT_ACTIVE_BG,
-    PREEDIT_CARET,
     PREEDIT_FG,
     resizeState,
     RESIZE_OVERLAY_HOLD_MS,

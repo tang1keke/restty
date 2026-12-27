@@ -1,0 +1,80 @@
+import { expect, test } from "bun:test";
+import { drawPreedit, layoutPreedit } from "../src/runtime/create-runtime/render-tick-preedit";
+
+const place = (text: string, col: number, cols: number) =>
+  layoutPreedit(text, 0, 0, col, cols).map((cell) => [cell.text, cell.col, cell.span]);
+
+test("preedit characters take the cells the committed text will take", () => {
+  expect(place("a한b", 3, 80)).toEqual([
+    ["a", 3, 1],
+    ["한", 4, 2],
+    ["b", 6, 1],
+  ]);
+  expect(place("e\u0301か", 0, 80)).toEqual([
+    ["e\u0301", 0, 1],
+    ["か", 1, 2],
+  ]);
+});
+
+test("preedit text stays inside the row", () => {
+  expect(place("한글", 78, 80)).toEqual([
+    ["한", 76, 2],
+    ["글", 78, 2],
+  ]);
+  // Longer than the row: the tail stays, and a wide character is never cut in half.
+  expect(place("가나다", 2, 5)).toEqual([
+    ["나", 1, 2],
+    ["다", 3, 2],
+  ]);
+});
+
+test("the segment being converted is marked", () => {
+  const cells = layoutPreedit("かな漢字", 2, 4, 0, 80);
+  expect(cells.map((cell) => cell.active)).toEqual([false, false, true, true]);
+});
+
+test("preedit picks a font per character and hides the glyphs beneath", () => {
+  const glyph = (x: number, baseY: number) => ({ x, baseY, cellWidth: 10 });
+  const glyphQueueByFont = new Map<number, unknown[]>([
+    [0, [glyph(0, 15), glyph(10, 15), glyph(20, 15), glyph(30, 15), glyph(10, 35)]],
+    [1, []],
+  ]);
+  const bgData: number[] = [];
+  drawPreedit({
+    deps: {
+      imeState: { preedit: "한", selectionStart: 0, selectionEnd: 0 },
+      fontState: { fonts: [{}, {}] },
+      pickFontIndexForText: (_text: string, span: number) => span - 1,
+      shapeClusterWithFont: () => ({ advance: 1, glyphs: [{ glyphId: 7 }] }),
+      noteColorGlyphText: () => {},
+      clamp: (value: number, min: number, max: number) => Math.min(max, Math.max(min, value)),
+      pushRect: (target: number[], ...rect: unknown[]) => {
+        target.push(...(rect.slice(0, 4) as number[]));
+      },
+      PREEDIT_BG: [0, 0, 0, 1],
+      PREEDIT_ACTIVE_BG: [0, 0, 0, 1],
+      PREEDIT_FG: [1, 1, 1, 1],
+      PREEDIT_UL: [1, 1, 1, 1],
+    },
+    row: 0,
+    col: 1,
+    cols: 80,
+    cellW: 10,
+    cellH: 20,
+    yPad: 0,
+    baselineOffset: 15,
+    underlineOffsetPx: 1,
+    underlineThicknessPx: 1,
+    primaryScale: 1,
+    scaleByFont: [1, 0.5],
+    glyphQueueByFont,
+    bgData,
+    underlineData: [],
+    getGlyphSet: () => new Set(),
+    getGlyphQueue: (fontIndex: number) => glyphQueueByFont.get(fontIndex)!,
+  } as never);
+
+  expect(bgData).toEqual([10, 0, 20, 20]);
+  expect(glyphQueueByFont.get(0)).toEqual([glyph(0, 15), glyph(30, 15), glyph(10, 35)]);
+  expect(glyphQueueByFont.get(1)).toMatchObject([{ x: 10, cellWidth: 20, scale: 0.5 }]);
+});

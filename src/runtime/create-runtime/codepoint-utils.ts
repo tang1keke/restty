@@ -9,6 +9,21 @@ export function isLikelyEmojiCodepoint(cp: number): boolean {
   return false;
 }
 
+/** Whether a character takes two terminal cells (East Asian wide, fullwidth and emoji). */
+export function isWideCodepoint(cp: number): boolean {
+  if (cp < 0x1100) return false;
+  if (cp <= 0x115f) return true;
+  if (cp >= 0x2e80 && cp <= 0xa4cf) return cp !== 0x303f;
+  if (cp >= 0xa960 && cp <= 0xa97f) return true;
+  if (cp >= 0xac00 && cp <= 0xd7a3) return true;
+  if (cp >= 0xf900 && cp <= 0xfaff) return true;
+  if (cp >= 0xfe30 && cp <= 0xfe6f) return true;
+  if (cp >= 0xff00 && cp <= 0xff60) return true;
+  if (cp >= 0xffe0 && cp <= 0xffe6) return true;
+  if (cp >= 0x1f300 && cp <= 0x1faff) return true;
+  return cp >= 0x20000 && cp <= 0x3fffd;
+}
+
 export function isVariationSelectorCodepoint(cp: number): boolean {
   if (cp >= 0xfe00 && cp <= 0xfe0f) return true;
   if (cp >= 0xe0100 && cp <= 0xe01ef) return true;

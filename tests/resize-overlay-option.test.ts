@@ -15,7 +15,6 @@ function createOverlayContext(options: {
     deps: {
       fontState: { fonts: [{ font: {} }] },
       pickFontIndexForText: () => 0,
-      fitTextTailToWidth: () => ({ text: "", widthPx: 0, offset: 0 }),
       shapeClusterWithFont: (_entry: unknown, text: string) => ({
         advance: text.length * 10,
         glyphs: [{ glyphId: 101 }],
@@ -25,7 +24,6 @@ function createOverlayContext(options: {
       PREEDIT_BG: [0, 0, 0, 1],
       PREEDIT_UL: [0, 0, 0, 1],
       PREEDIT_ACTIVE_BG: [0, 0, 0, 1],
-      PREEDIT_CARET: [0, 0, 0, 1],
       PREEDIT_FG: [1, 1, 1, 1],
       resizeState: {
         lastAt: performance.now(),

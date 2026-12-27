@@ -26,6 +26,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Send Shift, Alt and Ctrl with F1-F12, Page Up, Page Down, Insert and Delete, send Alt+character as ESC plus the character, and use the physical key for Ctrl and Alt chords on non-Latin layouts.
 - Send Ctrl+Shift+letter as `CSI u` with its modifiers instead of the bare control character, matching Ghostty. Ctrl+Shift+Z no longer suspends the program.
 - Answer cursor position reports from the terminal core, so the column is right after wide characters and wrapped lines.
+- Draw IME preedit text on the grid, one character at a time, with the font and cell width it will have once committed. It hides the cells beneath and stays inside the row.
 
 ### Internal
 
