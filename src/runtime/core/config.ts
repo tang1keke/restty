@@ -4,6 +4,7 @@ import type {
   ResttyFontHintTarget,
   ResttyFontInput,
   ResttyShaderStage,
+  ResttyTerminalOpacity,
   ResttyTouchSelectionMode,
 } from "./models";
 import type { ResttyRuntimeCallbacks, ResttyRuntimeSession } from "./resources";
@@ -19,6 +20,11 @@ export type ResttyRuntimeMountConfig = {
   session?: ResttyRuntimeSession;
   /** Hidden textarea for IME composition input. */
   imeInput?: HTMLTextAreaElement | null;
+  /**
+   * Ancestor of the canvas and IME input that receives the terminal's keyboard events
+   * instead of the window. Keys typed in the terminal do not propagate past it.
+   */
+  keyboardTarget?: HTMLElement;
 };
 
 /**
@@ -36,7 +42,8 @@ export type ResttyRuntimeServicesConfig = {
   beforeInput?: (payload: ResttyRuntimeInputPayload) => string | null | void;
   /**
    * Optional hook to transform or suppress PTY output before it is
-   * queued for rendering.
+   * written to the terminal core. The core answers queries such as a
+   * cursor position request, so a query in suppressed output gets no reply.
    */
   beforeRenderOutput?: (payload: ResttyRuntimeInputPayload) => string | null | void;
 };
@@ -73,6 +80,11 @@ export type ResttyTerminalConfig = {
    * - linear-corrected: linear-space with gamma correction
    */
   alphaBlending?: "native" | "linear" | "linear-corrected";
+  /**
+   * Render to a translucent canvas with this opacity, composited by the page.
+   * Omit for an opaque canvas. With an opacity, WebGPU blends in sRGB.
+   */
+  opacity?: ResttyTerminalOpacity;
   /** Ordered terminal fonts. Omit to use the built-in local-first fallback chain. */
   fonts?: ResttyFontInput[];
   /** Initial Ghostty-compatible color theme applied before the runtime becomes ready. */
@@ -81,10 +93,21 @@ export type ResttyTerminalConfig = {
   maxSymbolAtlasScale?: number;
   /** Per-glyph scale overrides matched by regex. */
   fontScaleOverrides?: { match: RegExp; scale: number }[];
+  /**
+   * Fonts with proportional glyphs, matched by label. As the primary font, such a face
+   * gets cells the width of a common letter and its glyphs are centered in them.
+   */
+  proportionalFonts?: RegExp[];
   /** Scale factor applied to Nerd Font icons. */
   nerdIconScale?: number;
   /** Automatically resize the terminal on container/window changes (default true). */
   autoResize?: boolean;
+  /**
+   * Limit the canvas backing size in physical pixels. A larger terminal is drawn at a
+   * lower pixel ratio and scaled by the browser. A grid set with `resize(cols, rows)`
+   * keeps its size and gets smaller cells.
+   */
+  maxCanvasSize?: { dimension: number; area: number };
   /** Show the centered cols x rows badge while resizing (default true). */
   showResizeOverlay?: boolean;
   /**
@@ -92,6 +115,20 @@ export type ResttyTerminalConfig = {
    * Set false when a backend/headless terminal is authoritative for replies.
    */
   forwardTerminalReplies?: boolean;
+  /** Let programs read and write the clipboard with OSC 52 (default true). */
+  programClipboardAccess?: boolean;
+  /**
+   * Copy and paste shortcuts outside macOS.
+   * - ctrl: Ctrl+C copies a selection and Ctrl+V pastes, with or without Shift (default)
+   * - ctrl-shift: only Ctrl+Shift+C, Ctrl+Shift+V and Shift+Insert; Ctrl+C and Ctrl+V
+   *   always go to the program
+   */
+  clipboardShortcuts?: "ctrl" | "ctrl-shift";
+  /**
+   * Keep text committed by an input method on screen until the program answers, for at most
+   * this many milliseconds (default 0). The next composition then starts after it, not over it.
+   */
+  imeCommitHoldMs?: number;
   /** Attach resize/focus listeners to the window object. */
   attachWindowEvents?: boolean;
   /** Attach pointer/keyboard listeners to the canvas. */

@@ -1,3 +1,4 @@
+import type { PreeditLayout } from "./render-tick-preedit";
 import type { CursorCell } from "./render-tick-cursor";
 import type { FontEntry, FontManagerState } from "../../fonts";
 import type { NerdConstraint } from "../../fonts/nerd-constraints";
@@ -13,7 +14,7 @@ import type {
   SearchViewportMatch,
 } from "../../wasm";
 import type { KittyDrawPlan, KittyDrawSlice } from "./kitty-render-runtime.types";
-import type { ResttyFontHintTarget } from "../core/models";
+import type { ResttyFontHintTarget, ResttyTerminalOpacity } from "../core/models";
 
 export type CursorPosition = {
   col: number;
@@ -117,6 +118,7 @@ export type SharedTickDeps = {
   getFontHintTarget: () => ResttyFontHintTarget;
   isSymbolFont: (entry: FontEntry) => boolean;
   isColorEmojiFont: (entry: FontEntry) => boolean;
+  isProportionalFace: (entry: FontEntry) => boolean;
   fontAdvanceUnits: (
     entry: FontEntry,
     shapeClusterWithFont: (entry: FontEntry, text: string) => ShapedCluster,
@@ -253,16 +255,11 @@ export type SharedTickDeps = {
   resolveSymbolConstraint: (cp: number) => NerdConstraint | null;
   isGraphicsElement: (cp: number) => boolean;
   glyphWidthUnits: (entry: FontEntry, glyphId: number) => number;
-  fitTextTailToWidth: (
-    text: string,
-    maxWidth: number,
-    measure: (value: string) => number,
-  ) => { text: string; widthPx: number; offset: number };
   PREEDIT_BG: Color;
   PREEDIT_UL: Color;
   PREEDIT_ACTIVE_BG: Color;
-  PREEDIT_CARET: Color;
   PREEDIT_FG: Color;
+  PREEDIT_CARET: Color;
   resizeState: { lastAt: number; cols: number; rows: number };
   RESIZE_OVERLAY_HOLD_MS: number;
   RESIZE_OVERLAY_FADE_MS: number;
@@ -287,6 +284,8 @@ export type SharedTickDeps = {
     } | null,
   ) => boolean;
   defaultBg: Color;
+  /** Opacity of a translucent canvas, or null for an opaque one. */
+  opacity: ResttyTerminalOpacity | null;
   decodePackedRGBA: (packed: number) => Color;
   cursorFallback: Color;
   scrollbarState: { lastTotal: number; lastOffset: number; lastLen: number };
@@ -357,7 +356,12 @@ export type RuntimeTickDeps = SharedTickDeps & {
     opts: { focused: boolean; preedit: boolean; blinkVisible: boolean },
   ) => number | null;
   isFocused: boolean;
-  imeState: { preedit: string; selectionStart: number; selectionEnd: number };
+  imeState: {
+    preedit: string;
+    held?: { text: string; until: number } | null;
+    selectionStart: number;
+    selectionEnd: number;
+  };
   resolveImeAnchor: (
     cursor: CursorPosition | null,
     cols: number,
@@ -396,7 +400,7 @@ export type EmitWebGPUQueuedGlyphsParams = {
 };
 
 export type CollectWebGPUCellPassParams = {
-  deps: SharedTickDeps;
+  deps: SharedTickDeps & { canvas: HTMLCanvasElement };
   render: WebGPURenderInput;
   cellW: number;
   cellH: number;
@@ -409,17 +413,16 @@ export type CollectWebGPUCellPassParams = {
   underlineThicknessPx: number;
   cursorBlock: boolean;
   cursorCell: CursorCell | null;
+  preedit: PreeditLayout | null;
   blinkVisible: boolean;
   defaultBg: Color;
 };
 
 export type AugmentWebGPUFrameParams = {
-  deps: SharedTickDeps & { canvas: HTMLCanvasElement; imeState: RuntimeTickDeps["imeState"] };
+  deps: SharedTickDeps & { canvas: HTMLCanvasElement };
   state: WebGPUState;
   frame: WebGPUFrame;
-  cursor: RenderState["cursor"];
-  cursorImeAnchor: { row: number; col: number } | null;
-  cursorCell: CursorCell | null;
+  preedit: PreeditLayout | null;
   cols: number;
   cellW: number;
   cellH: number;

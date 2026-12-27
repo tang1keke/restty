@@ -18,6 +18,7 @@ export type {
   ResttyShaderStageBackend,
   ResttyShaderStageMode,
   ResttyShaderStageSource,
+  ResttyTerminalOpacity,
   ResttyTouchSelectionMode,
 } from "./core/models";
 export type {

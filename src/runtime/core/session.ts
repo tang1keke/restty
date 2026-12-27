@@ -1,4 +1,4 @@
-import { initWebGPUCore, type WebGPUCoreState } from "../../renderer";
+import { initWebGPUCore, type WebGPUCoreOptions, type WebGPUCoreState } from "../../renderer";
 import { loadResttyWasm, type ResttyWasm } from "../../wasm";
 import { createResttyFontResourceStore } from "../fonts/font-resource-store";
 import type { ResttyRuntimeSession, ResttyWasmLogListener } from "./resources";
@@ -10,7 +10,8 @@ import type { ResttyRuntimeSession, ResttyWasmLogListener } from "./resources";
  */
 export function createResttyRuntimeSession(): ResttyRuntimeSession {
   let wasmPromise: Promise<ResttyWasm> | null = null;
-  let webgpuCorePromise: Promise<WebGPUCoreState | null> | null = null;
+  // Opaque and translucent canvases need pipelines for different formats.
+  const webgpuCorePromises = new Map<boolean, Promise<WebGPUCoreState | null>>();
   const wasmLogListeners = new Set<ResttyWasmLogListener>();
   const fontResourceStore = createResttyFontResourceStore();
 
@@ -27,11 +28,14 @@ export function createResttyRuntimeSession(): ResttyRuntimeSession {
       }
       return wasmPromise;
     },
-    getWebGPUCore: (canvas: HTMLCanvasElement) => {
-      if (!webgpuCorePromise) {
-        webgpuCorePromise = initWebGPUCore(canvas);
+    getWebGPUCore: (canvas: HTMLCanvasElement, options: WebGPUCoreOptions = {}) => {
+      const transparent = options.transparent === true;
+      let core = webgpuCorePromises.get(transparent);
+      if (!core) {
+        core = initWebGPUCore(canvas, { transparent });
+        webgpuCorePromises.set(transparent, core);
       }
-      return webgpuCorePromise;
+      return core;
     },
     getFontResourceStore: () => fontResourceStore,
     addWasmLogListener: (listener: ResttyWasmLogListener) => {

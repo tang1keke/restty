@@ -1,3 +1,5 @@
+import { hasPreedit, resolvePreedit } from "./render-tick-preedit";
+import { resolveClearColor } from "./render-opacity";
 import { cursorSpan } from "./render-tick-cursor";
 import type { WebGPUState } from "../../renderer";
 import { collectWebGPUCellPass } from "./render-tick-webgpu-cell-pass";
@@ -5,7 +7,8 @@ import { drawWebGPUFrame } from "./render-tick-webgpu-draw-pass";
 import { augmentWebGPUFrameWithOverlaysAndAtlas } from "./render-tick-webgpu-overlays-atlas";
 import type { RuntimeTickDeps } from "./render-tick-webgpu.types";
 
-export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
+/** Draw one frame. Returns false when there was nothing to draw. */
+export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState): boolean {
   const {
     isShaderStagesDirty,
     rebuildWebGPUShaderStages,
@@ -54,10 +57,13 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     // During live resize, render state can be momentarily unavailable.
     // Keep the last presented frame instead of flashing a cleared frame.
     if (deps.lastRenderState) {
-      return;
+      return false;
     }
     const { useLinearBlending } = resolveBlendFlags(alphaBlending, "webgpu", state);
-    const clearColor = useLinearBlending ? srgbToLinearColor(defaultBg) : defaultBg;
+    const clearColor = resolveClearColor(
+      useLinearBlending ? srgbToLinearColor(defaultBg) : defaultBg,
+      deps.opacity,
+    );
     const encoder = device.createCommandEncoder();
     const presentView = context.getCurrentTexture().createView();
     const pass = encoder.beginRenderPass({
@@ -72,7 +78,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     });
     pass.end();
     device.queue.submit([encoder.finish()]);
-    return;
+    return false;
   }
 
   deps.lastRenderState = render;
@@ -95,7 +101,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     cursor,
   } = render;
 
-  if (!codepoints || !fgBytes) return;
+  if (!codepoints || !fgBytes) return false;
 
   const { useLinearBlending, useLinearCorrection } = resolveBlendFlags(
     alphaBlending,
@@ -114,7 +120,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
   const cursorStyle = cursor
     ? resolveCursorStyle(cursor, {
         focused: isFocused || imeFocused,
-        preedit: Boolean(imeState.preedit),
+        preedit: hasPreedit(imeState),
         blinkVisible,
       })
     : null;
@@ -164,6 +170,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
   if (cursorImeAnchor) {
     updateImePosition(cursorImeAnchor, cellW, cellH);
   }
+  const preedit = cursor ? resolvePreedit(imeState, cursorImeAnchor ?? cursor, cols) : null;
 
   const frame = collectWebGPUCellPass({
     deps,
@@ -194,6 +201,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     underlineThicknessPx,
     cursorBlock: cursorStyle === 0 && !!cursorCell,
     cursorCell,
+    preedit,
     blinkVisible,
     defaultBg,
   });
@@ -202,9 +210,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     deps,
     state,
     frame,
-    cursor,
-    cursorImeAnchor,
-    cursorCell,
+    preedit,
     cols,
     cellW,
     cellH,
@@ -240,4 +246,5 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     stageTargets,
     compiledWebGPUStages,
   });
+  return true;
 }

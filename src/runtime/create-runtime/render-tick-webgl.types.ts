@@ -1,3 +1,4 @@
+import type { PreeditLayout } from "./render-tick-preedit";
 import type { CursorCell } from "./render-tick-cursor";
 import type { FontEntry } from "../../fonts";
 import type { Color, WebGLState } from "../../renderer";
@@ -43,7 +44,12 @@ export type WebGLTickDeps = SharedTickDeps & {
     opts: { focused: boolean; preedit: boolean; blinkVisible: boolean },
   ) => number | null;
   isFocused: boolean;
-  imeState: { preedit: string; selectionStart: number; selectionEnd: number };
+  imeState: {
+    preedit: string;
+    held?: { text: string; until: number } | null;
+    selectionStart: number;
+    selectionEnd: number;
+  };
   resolveImeAnchor: (
     cursor: CursorPosition | null,
     cols: number,
@@ -106,7 +112,7 @@ export type WebGLTickContext = {
   blinkVisible: boolean;
   cursorStyle: number | null;
   cursorCell: CursorCell | null;
-  cursorImeAnchor: { row: number; col: number } | null;
+  preedit: PreeditLayout | null;
   cellW: number;
   cellH: number;
   fontSizePx: number;

@@ -5,11 +5,13 @@ import { populateWebGLOverlays } from "./render-tick-webgl-overlays";
 import { populateWebGLSceneData } from "./render-tick-webgl-scene";
 import type { WebGLTickDeps } from "./render-tick-webgl.types";
 
-export function tickWebGL(deps: WebGLTickDeps, state: WebGLState) {
+/** Draw one frame. Returns false when there was nothing to draw. */
+export function tickWebGL(deps: WebGLTickDeps, state: WebGLState): boolean {
   const ctx = buildWebGLTickContext(deps, state);
-  if (!ctx) return;
+  if (!ctx) return false;
 
   populateWebGLSceneData(ctx);
   populateWebGLOverlays(ctx);
   renderWebGLGlyphPipeline(ctx);
+  return true;
 }

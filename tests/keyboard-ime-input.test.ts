@@ -10,18 +10,27 @@ const KITTY_FLAG_REPORT_ALL = 1 << 3;
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+const originalRaf = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
 
 afterEach(() => {
   for (const [name, descriptor] of [
     ["window", originalWindow],
     ["document", originalDocument],
+    ["requestAnimationFrame", originalRaf],
   ] as const) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else Reflect.deleteProperty(globalThis, name);
   }
 });
 
-type HarnessOptions = { isMac?: boolean; kittyFlags?: number; selection?: boolean; ime?: boolean };
+type HarnessOptions = {
+  isMac?: boolean;
+  kittyFlags?: number;
+  selection?: boolean;
+  ime?: boolean;
+  clipboardShortcuts?: "ctrl" | "ctrl-shift";
+  keyboardTarget?: EventTarget;
+};
 type KeyInit = Partial<KeyboardEvent> & { key: string; altGraph?: boolean };
 
 function createHarness(options: HarnessOptions = {}) {
@@ -36,6 +45,10 @@ function createHarness(options: HarnessOptions = {}) {
   const fakeDocument = { activeElement: (ime ? imeInput : canvas) as unknown };
   Object.defineProperty(globalThis, "window", { configurable: true, value: fakeWindow });
   Object.defineProperty(globalThis, "document", { configurable: true, value: fakeDocument });
+  Object.defineProperty(globalThis, "requestAnimationFrame", {
+    configurable: true,
+    value: () => 0,
+  });
 
   const sent: string[] = [];
   let copies = 0;
@@ -55,6 +68,8 @@ function createHarness(options: HarnessOptions = {}) {
   attachRuntimeControllerKeyboardEvents({
     cleanupFns: [],
     imeInput: ime ? imeInput : null,
+    clipboardShortcuts: options.clipboardShortcuts,
+    keyboardTarget: options.keyboardTarget as HTMLElement | undefined,
     isMacPlatform: isMac,
     inputHandler,
     ptyInputRuntime: { sendKeyInput } as never,
@@ -84,7 +99,9 @@ function createHarness(options: HarnessOptions = {}) {
     cleanupCanvasFns: [],
     getWasmReady: () => true,
     getWasmHandle: () => 1,
-    setPreedit: () => {},
+    setPreedit: (text) => {
+      imeState.preedit = text;
+    },
     syncImeSelection: () => {},
   });
 
@@ -102,7 +119,8 @@ function createHarness(options: HarnessOptions = {}) {
       ...rest,
     });
     Object.defineProperty(event, "target", { value: fakeDocument.activeElement });
-    fakeWindow.dispatchEvent(event);
+    if (fakeDocument.activeElement === imeInput) imeInput.dispatchEvent(event);
+    (options.keyboardTarget ?? fakeWindow).dispatchEvent(event);
     return event;
   };
   const input = (inputType: string, data: string | null = null) => {
@@ -115,9 +133,13 @@ function createHarness(options: HarnessOptions = {}) {
     }
   };
 
+  const composition = (type: "start" | "update" | "end", data: string) =>
+    imeInput.dispatchEvent(Object.assign(new Event(`composition${type}`), { data }));
+
   return {
     sent,
     input,
+    composition,
     copies: () => copies,
     focusCanvas: () => {
       fakeDocument.activeElement = canvas;
@@ -345,8 +367,49 @@ test("a key released after focus left the terminal sends no release", () => {
 
 test("a composing key on the canvas is not sent as text", () => {
   const harness = createHarness({ isMac: true, ime: false });
-  const event = harness.keydown({ ...OPTION_B, isComposing: true });
+  const event = harness.keydown({ ...OPTION_B, isComposing: true, keyCode: 229 });
   expect(event.defaultPrevented).toBe(false);
+  expect(harness.sent).toEqual([]);
+});
+
+test.each([
+  [{ key: "Enter", code: "Enter" }, "\r"],
+  [{ key: "ArrowLeft", code: "ArrowLeft" }, "\x1b[D"],
+  [{ key: "c", code: "KeyC", ctrlKey: true }, "\x03"],
+])("a key the input method passes on commits the text once and is sent: %o", (init, expected) => {
+  const harness = createHarness();
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  const event = harness.keydown({ ...init, isComposing: true, keyCode: 13 });
+  expect(event.defaultPrevented).toBe(true);
+  expect(harness.sent).toEqual(["한", expected]);
+
+  // The input method's own commit of the same text.
+  harness.input("insertText", "한");
+  harness.composition("end", "한");
+  expect(harness.sent).toEqual(["한", expected]);
+
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  harness.composition("end", "한");
+  expect(harness.sent).toEqual(["한", expected, "한"]);
+});
+
+test("a character passed on during a composition follows the committed text", () => {
+  const harness = createHarness();
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  harness.press({ key: " ", code: "Space", isComposing: true, keyCode: 32 });
+  expect(harness.sent).toEqual(["한", " "]);
+});
+
+test("keys that belong to the composition leave it open", () => {
+  const harness = createHarness();
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  harness.keydown({ key: "Shift", code: "ShiftLeft", isComposing: true, keyCode: 16 });
+  harness.keydown({ key: "Backspace", code: "Backspace", isComposing: true, keyCode: 229 });
+  harness.keydown({ key: "Enter", code: "Enter", isComposing: true, keyCode: 229 });
   expect(harness.sent).toEqual([]);
 });
 
@@ -382,4 +445,58 @@ test("Ctrl+C and Ctrl+V on a Hangul layout keep the clipboard shortcuts", () => 
   const paste = harness.keydown({ key: "ㅍ", code: "KeyV", ctrlKey: true });
   expect(paste.defaultPrevented).toBe(false);
   expect(harness.sent).toEqual([]);
+});
+
+const chord = (key: string, shiftKey: boolean) => ({
+  key: shiftKey ? key.toUpperCase() : key,
+  code: `Key${key.toUpperCase()}`,
+  ctrlKey: true,
+  shiftKey,
+});
+
+test("ctrl-shift clipboard shortcuts leave Ctrl+C and Ctrl+V to the program", () => {
+  const harness = createHarness({ selection: true, clipboardShortcuts: "ctrl-shift" });
+  harness.keydown(chord("c", false));
+  harness.keydown(chord("v", false));
+  expect(harness.sent).toEqual(["\x03", "\x16"]);
+  expect(harness.copies()).toBe(0);
+
+  expect(harness.keydown(chord("c", true)).defaultPrevented).toBe(true);
+  expect(harness.copies()).toBe(1);
+  // Pasting is left to the browser, which fires a paste event.
+  const insert = { key: "Insert", code: "Insert", shiftKey: true };
+  for (const init of [chord("v", true), insert]) {
+    expect(harness.keydown(init).defaultPrevented).toBe(false);
+  }
+  expect(harness.sent).toEqual(["\x03", "\x16"]);
+});
+
+test("Ctrl+Shift+C reaches the program when nothing is selected", () => {
+  const harness = createHarness({ clipboardShortcuts: "ctrl-shift" });
+  harness.keydown(chord("c", true));
+  expect(harness.sent).toEqual(["\x1b[99;6u"]);
+});
+
+test("a keyboard target takes the terminal's keys and leaves others alone", () => {
+  const keyboardTarget = new EventTarget();
+  const harness = createHarness({ keyboardTarget });
+  let stopped = 0;
+  const track = (event: Event) => {
+    const stop = event.stopPropagation.bind(event);
+    event.stopPropagation = () => {
+      stopped += 1;
+      stop();
+    };
+  };
+  keyboardTarget.addEventListener("keydown", track, true);
+  // A key left to the textarea must not escape either.
+  harness.keydown({ key: "a", code: "KeyA" });
+  harness.keydown({ key: "ArrowUp", code: "ArrowUp" });
+  expect(harness.sent).toEqual(["\x1b[A"]);
+  expect(stopped).toBe(2);
+
+  harness.focusElsewhere();
+  harness.keydown({ key: "ArrowUp", code: "ArrowUp" });
+  expect(harness.sent).toEqual(["\x1b[A"]);
+  expect(stopped).toBe(2);
 });

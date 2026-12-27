@@ -13,8 +13,10 @@ type CreateRuntimeControllerRenderLoopOptions = {
   RESIZE_ACTIVE_MS: number;
   BACKGROUND_RENDER_FPS: number;
   isSynchronizedOutput: () => boolean;
-  tickWebGPU: (state: WebGPUState) => void;
-  tickWebGL: (state: WebGLState) => void;
+  tickWebGPU: (state: WebGPUState) => boolean;
+  tickWebGL: (state: WebGLState) => boolean;
+  onFrame?: (canvas: HTMLCanvasElement) => void;
+  getCanvas: () => HTMLCanvasElement;
 };
 
 export function createRuntimeControllerRenderLoop(
@@ -22,6 +24,14 @@ export function createRuntimeControllerRenderLoop(
 ) {
   function canRenderFrame(shared: RuntimeControllerSharedState): boolean {
     return Boolean(shared.wasmReady && shared.wasm && shared.wasmHandle);
+  }
+
+  function notifyFrame(): void {
+    try {
+      options.onFrame?.(options.getCanvas());
+    } catch (error) {
+      console.error("[restty] onFrame callback error:", error);
+    }
   }
 
   function loop(state: WebGPUState | WebGLState) {
@@ -57,13 +67,20 @@ export function createRuntimeControllerRenderLoop(
         // frame right after the end sequence presents the complete update.
         if (canRenderFrame(shared) && !options.isSynchronizedOutput()) {
           shared.wasm!.renderUpdate(shared.wasmHandle);
+          let drawn = false;
           if (options.internalState.backend === "webgpu" && "device" in state) {
-            options.tickWebGPU(state);
+            drawn = options.tickWebGPU(state);
           }
           if (options.internalState.backend === "webgl2" && "gl" in state) {
-            options.tickWebGL(state);
+            drawn = options.tickWebGL(state);
           }
           options.writeState({ lastRenderTime: now, needsRender: false });
+          if (drawn) {
+            const { loopId } = options.internalState;
+            notifyFrame();
+            // The callback destroyed or reinitialized the runtime, which ended this loop.
+            if (options.internalState.loopId !== loopId) return;
+          }
         }
       }
     }

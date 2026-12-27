@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHeadlessTerminal } from "../src/headless";
 import { MouseController } from "../src/input/mouse";
+import { loadResttyWasm } from "../src/wasm";
 import { OutputFilter } from "../src/input/output/index";
 
 test("output filter replies to XTVERSION query (CSI > q)", () => {
@@ -593,3 +594,43 @@ for (const [name, opener, column] of [
     }
   });
 }
+
+test("cursor position reports can be left to the terminal core", async () => {
+  const wasm = await loadResttyWasm();
+  const handle = wasm.create(80, 24, 1000);
+  const replies: string[] = [];
+  const filter = new OutputFilter({
+    getCursorPosition: () => ({ row: 1, col: 1 }),
+    sendReply: (data) => {
+      replies.push(data);
+    },
+    mouse: {
+      handleModeSeq: () => false,
+    } as any,
+    coreAnswersCursorPosition: true,
+  });
+  try {
+    // A wide character takes two cells, which only the core knows.
+    wasm.write(handle, filter.filter("a가\x1b[6n"));
+    expect(replies).toEqual([]);
+    expect(wasm.drainOutput(handle)).toBe("\x1b[1;4R");
+  } finally {
+    wasm.destroy(handle);
+  }
+});
+
+test("OSC 52 is dropped without a reply when there are no clipboard handlers", async () => {
+  const replies: string[] = [];
+  const filter = new OutputFilter({
+    getCursorPosition: () => ({ row: 1, col: 1 }),
+    sendReply: (data) => {
+      replies.push(data);
+    },
+    mouse: {
+      handleModeSeq: () => false,
+    } as any,
+  });
+  expect(filter.filter("a\x1b]52;c;?\x07b\x1b]52;c;aGk=\x1b\\c")).toBe("abc");
+  await Promise.resolve();
+  expect(replies).toEqual([]);
+});

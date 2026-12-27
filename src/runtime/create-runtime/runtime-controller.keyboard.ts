@@ -7,6 +7,8 @@ import type { RuntimeControllerSharedState } from "./runtime-controller.state.ty
 type CreateRuntimeControllerKeyboardOptions = {
   cleanupFns: Array<() => void>;
   imeInput: HTMLTextAreaElement | null;
+  keyboardTarget?: HTMLElement;
+  clipboardShortcuts?: "ctrl" | "ctrl-shift";
   isMacPlatform: boolean;
   inputHandler: InputHandler;
   ptyInputRuntime: PtyInputRuntime;
@@ -89,7 +91,9 @@ export function attachRuntimeControllerKeyboardEvents(
       return true;
     }
     if (target === options.imeInput) {
-      if (options.interaction.imeState.composing || event.isComposing) return true;
+      if (options.interaction.imeState.composing || (event.isComposing && event.keyCode === 229)) {
+        return true;
+      }
       if (
         !event.ctrlKey &&
         !event.metaKey &&
@@ -134,15 +138,20 @@ export function attachRuntimeControllerKeyboardEvents(
     if (!shared.wasmReady || !shared.wasmHandle) return;
 
     const key = deriveChordKey(event).toLowerCase();
-    const hasPrimaryShortcutModifier = options.isMacPlatform ? event.metaKey : event.ctrlKey;
-    const wantsCopy =
-      hasPrimaryShortcutModifier &&
+    const shiftRequired = options.clipboardShortcuts === "ctrl-shift" && !options.isMacPlatform;
+    const hasShortcutModifiers =
+      (options.isMacPlatform ? event.metaKey : event.ctrlKey) &&
       !event.altKey &&
-      (key === "c" || (event.shiftKey && key === "c"));
+      (event.shiftKey || !shiftRequired);
+    const wantsCopy = hasShortcutModifiers && key === "c";
     const wantsPaste =
-      hasPrimaryShortcutModifier &&
-      !event.altKey &&
-      (key === "v" || (event.shiftKey && key === "v"));
+      (hasShortcutModifiers && key === "v") ||
+      (shiftRequired &&
+        event.key === "Insert" &&
+        event.shiftKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.metaKey);
 
     if (wantsCopy && options.interaction.selectionState.active) {
       event.preventDefault();
@@ -186,6 +195,24 @@ export function attachRuntimeControllerKeyboardEvents(
       options.ptyInputRuntime.sendKeyInput(seq);
     }
   };
+
+  const { keyboardTarget } = options;
+  if (keyboardTarget) {
+    const contain = (handle: (event: KeyboardEvent) => void) => (event: KeyboardEvent) => {
+      if (!hasInputFocus()) return;
+      event.stopPropagation();
+      handle(event);
+    };
+    const onTargetKeyDown = contain(onKeyDown);
+    const onTargetKeyUp = contain(onKeyUp);
+    keyboardTarget.addEventListener("keydown", onTargetKeyDown);
+    keyboardTarget.addEventListener("keyup", onTargetKeyUp);
+    options.cleanupFns.push(() => {
+      keyboardTarget.removeEventListener("keydown", onTargetKeyDown);
+      keyboardTarget.removeEventListener("keyup", onTargetKeyUp);
+    });
+    return;
+  }
 
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);

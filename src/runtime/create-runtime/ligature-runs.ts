@@ -1,4 +1,5 @@
 import type { CursorCell } from "./render-tick-cursor";
+import { crossesPreeditEdge, type PreeditLayout } from "./render-tick-preedit";
 
 type CellCluster = {
   cp: number;
@@ -20,6 +21,8 @@ type ResolveLigatureRunOptions = {
   ulStyle: Uint8Array | null;
   cursorBlock: boolean;
   cursorCell: CursorCell | null;
+  /** The part of a run beside the preedit stays visible, so it is shaped on its own. */
+  preedit?: PreeditLayout | null;
   readCellCluster: (cellIndex: number) => CellCluster | null;
 };
 
@@ -97,6 +100,7 @@ export function resolveLigatureRun(options: ResolveLigatureRunOptions): Ligature
     ulStyle,
     cursorBlock,
     cursorCell,
+    preedit = null,
     readCellCluster,
   } = options;
 
@@ -137,6 +141,7 @@ export function resolveLigatureRun(options: ResolveLigatureRunOptions): Ligature
       break;
     }
 
+    if (crossesPreeditEdge(preedit, row, col, nextCol)) break;
     if (!valuesEqual(contentTags, idx, contentTags, nextIdx)) break;
     if (!valuesEqual(styleFlags, idx, styleFlags, nextIdx)) break;
     if (!valuesEqual(linkIds, idx, linkIds, nextIdx)) break;

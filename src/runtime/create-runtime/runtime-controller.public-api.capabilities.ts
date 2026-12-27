@@ -125,6 +125,7 @@ export function createRuntimeTerminalView({
     setFonts: terminalCapabilities.setFonts,
     applyTheme,
     resetTheme: terminalCapabilities.resetTheme,
+    setOpacity: terminalCapabilities.setOpacity,
     clearScreen,
   };
 }

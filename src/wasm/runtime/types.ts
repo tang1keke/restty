@@ -163,6 +163,7 @@ export type ResttyWasmExports = WebAssembly.Exports & {
   restty_output_len?: (handle: number) => number;
   restty_output_consume?: (handle: number, len: number) => number;
   restty_kitty_keyboard_flags?: (handle: number) => number;
+  restty_modify_other_keys?: (handle: number) => number;
   restty_kitty_placement_stride?: () => number;
   restty_kitty_placement_count?: (handle: number) => number;
   restty_kitty_placements_ptr?: (handle: number) => number;

@@ -98,6 +98,25 @@ test("sendKeyInput keeps legacy mapper behavior for non-kitty payloads", () => {
   expect(sent).toEqual(["mapped:\x08"]);
 });
 
+test.each([
+  [true, false, true],
+  [false, false, false],
+  [true, true, false],
+])("sendKeyInput tells whether the PTY got it (connected %p, rejected %p)", (connected, rejected, expected) => {
+  const runtime = createPtyInputRuntime({
+    ptyTransport: { ...createTransportStub([]), isConnected: () => connected },
+    inputHandler: createInputHandlerStub((seq) => seq),
+    getGridSize: () => ({ cols: 80, rows: 24 }),
+    getCursorForCpr: () => ({ row: 1, col: 1 }),
+    sendInput: () => {},
+    runBeforeInputHook: (text) => (rejected ? null : text),
+    shouldClearSelection: () => false,
+    clearSelection: () => {},
+    syncOutputResetMs: 1000,
+  });
+  expect(runtime.sendKeyInput("한")).toBe(expected);
+});
+
 test("setPtyStatus emits deduped runtime pty-status events", () => {
   const events: string[] = [];
   const runtime = createPtyInputRuntime({
@@ -227,6 +246,7 @@ async function createSyncHarness() {
     interaction: {
       selectionState: { active: false, dragging: false },
       linkState: { hoverId: 0 },
+      imeState: { held: null },
       clearSelection: () => {},
       updateLinkHover: () => {},
     } as never,
@@ -243,6 +263,7 @@ async function createSyncHarness() {
       backend: "webgpu",
       preferredRenderer: "webgpu",
       rafId: 0,
+      loopId: 0,
       nextBlinkTime: Number.POSITIVE_INFINITY,
     },
     readState: () => shared,
@@ -254,8 +275,10 @@ async function createSyncHarness() {
     isSynchronizedOutput: () => inputHandler.isSynchronizedOutput(),
     tickWebGPU: () => {
       presented += 1;
+      return true;
     },
-    tickWebGL: () => {},
+    tickWebGL: () => false,
+    getCanvas: () => ({}) as HTMLCanvasElement,
   });
   runtime.connectPty("ws://example.test/pty");
 

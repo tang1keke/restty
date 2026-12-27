@@ -34,7 +34,8 @@ export type PtyInputRuntime = {
   cancelSyncOutputReset: () => void;
   connectPty: (url?: string) => void;
   disconnectPty: () => void;
-  sendKeyInput: (text: string, source?: string) => void;
+  /** Returns whether the text went to the PTY, which then answers it. */
+  sendKeyInput: (text: string, source?: string) => boolean;
   sendPasteText: (text: string) => void;
   sendPastePayloadFromDataTransfer: (dataTransfer: DataTransfer | null | undefined) => boolean;
   getCprPosition: () => CursorPosition;

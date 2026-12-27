@@ -33,6 +33,7 @@ export type RuntimeControllerPublicCapabilities = {
     | "setFontHintTarget"
     | "setFonts"
     | "resetTheme"
+    | "setOpacity"
   >;
   search: ResttyRuntimeSearchApi;
   interaction: Pick<ResttyRuntimeInteractionApi, "resize" | "focus" | "blur" | "updateSize">;
@@ -69,6 +70,8 @@ export type RuntimeControllerStateDeps = {
 
 export type RuntimeControllerPlatformDeps = {
   imeInput: HTMLTextAreaElement | null;
+  keyboardTarget?: HTMLElement;
+  clipboardShortcuts?: "ctrl" | "ctrl-shift";
   attachWindowEvents: boolean;
   isMacPlatform: boolean;
   KITTY_FLAG_REPORT_EVENTS: number;
@@ -84,11 +87,13 @@ export type RuntimeControllerHookDeps = {
 
 export type RuntimeControllerRenderDeps = {
   initialPreferredRenderer: PreferredRenderer;
+  transparent: boolean;
   CURSOR_BLINK_MS: number;
   RESIZE_ACTIVE_MS: number;
   BACKGROUND_RENDER_FPS: number;
-  tickWebGPU: (state: WebGPUState) => void;
-  tickWebGL: (state: WebGLState) => void;
+  tickWebGPU: (state: WebGPUState) => boolean;
+  tickWebGL: (state: WebGLState) => boolean;
+  onFrame?: (canvas: HTMLCanvasElement) => void;
 };
 
 export type RuntimeControllerLifecycleDeps = {

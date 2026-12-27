@@ -36,6 +36,7 @@ export function createRuntimeInteraction(
     touchSelectionMode,
     touchSelectionLongPressMs,
     touchSelectionMoveThresholdPx,
+    imeCommitHoldMs,
     imeInput,
     cleanupCanvasFns,
     getCanvas,
@@ -299,8 +300,13 @@ export function createRuntimeInteraction(
     if (!imeInput) return;
     const start = imeInput.selectionStart ?? 0;
     const end = imeInput.selectionEnd ?? start;
-    imeState.selectionStart = Math.max(0, Math.min(start, imeInput.value.length));
-    imeState.selectionEnd = Math.max(imeState.selectionStart, Math.min(end, imeInput.value.length));
+    const selectionStart = Math.max(0, Math.min(start, imeInput.value.length));
+    const selectionEnd = Math.max(selectionStart, Math.min(end, imeInput.value.length));
+    if (selectionStart === imeState.selectionStart && selectionEnd === imeState.selectionEnd)
+      return;
+    imeState.selectionStart = selectionStart;
+    imeState.selectionEnd = selectionEnd;
+    markNeedsRender();
   };
 
   const bindCanvasEvents = (bindOptions: BindCanvasEventsOptions) => {
@@ -343,11 +349,13 @@ export function createRuntimeInteraction(
         bindOptions,
         imeInput,
         imeState,
+        imeCommitHoldMs,
         cleanupCanvasFns,
         getWasmReady,
         getWasmHandle,
         setPreedit,
         syncImeSelection,
+        markNeedsRender,
       });
     }
   };

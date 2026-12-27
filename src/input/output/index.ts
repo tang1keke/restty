@@ -147,6 +147,8 @@ export type OutputFilterOptions = {
     cellWidthPx: number;
     cellHeightPx: number;
   };
+  /** Leave cursor position reports to the terminal core that receives the output. */
+  coreAnswersCursorPosition?: boolean;
   /** Maximum buffered CSI/OSC length in UTF-16 code units (default 8 Mi). */
   maxSequenceLength?: number;
   /** Handler for desktop notifications (OSC 9 / OSC 777). */
@@ -167,6 +169,7 @@ export class OutputFilter {
   private remainder = "";
   private discarding = false;
   private getCursorPosition: () => CursorPosition;
+  private readonly coreAnswersCursorPosition: boolean;
   private sendReply: (data: string) => void;
   private mouse: MouseController;
   private altScreen = false;
@@ -201,6 +204,7 @@ export class OutputFilter {
     }
     this.maxSequenceLength = limit;
     this.getCursorPosition = options.getCursorPosition;
+    this.coreAnswersCursorPosition = options.coreAnswersCursorPosition ?? false;
     this.sendReply = options.sendReply;
     this.mouse = options.mouse;
     this.getDefaultColors = options.getDefaultColors;
@@ -325,7 +329,7 @@ export class OutputFilter {
     const colsHint =
       Number.isFinite(metricCols) && Number(metricCols) > 1 ? Math.floor(Number(metricCols)) : 0;
     const trackedCursor = this.cursorHint ?? normalizeCursorPosition(this.getCursorPosition()) ?? { row: 1, col: 1 };
-    const getReplyCursor = (): CursorPosition => trackedCursor;
+    const getReplyCursor = this.coreAnswersCursorPosition ? undefined : () => trackedCursor;
     let result = "";
     let i = 0;
 

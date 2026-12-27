@@ -165,11 +165,16 @@ const restty = new Restty({
 | `fontHinting` | Enables TrueType hinting during atlas rasterization. |
 | `fontHintTarget` | `"auto"`, `"light"`, or `"normal"`. |
 | `alphaBlending` | `"native"`, `"linear"`, or `"linear-corrected"`. |
+| `opacity` | `{ foreground, background }` from 0 to 1 for a translucent canvas. Omit for an opaque one. |
 | `fonts` | Ordered font inputs. See [Fonts](/docs/fonts). |
 | `theme` | Initial Ghostty-compatible theme. See [Themes and shaders](/docs/themes). |
 | `autoResize` | Watches container/window changes and resizes the terminal. |
+| `maxCanvasSize` | `{ dimension, area }` limit of the canvas backing size in physical pixels. |
 | `showResizeOverlay` | Shows the centered `cols x rows` badge while resizing. |
 | `forwardTerminalReplies` | Forwards terminal-generated reply bytes to the PTY transport; set `false` when a backend/headless terminal owns replies. |
+| `programClipboardAccess` | Lets programs read and write the clipboard with OSC 52 (default `true`). |
+| `clipboardShortcuts` | `"ctrl"` (default) or `"ctrl-shift"`, which keeps Ctrl+C and Ctrl+V for the program. |
+| `imeCommitHoldMs` | Longest time committed IME text stays drawn while waiting for the program (default `0`). |
 | `attachWindowEvents` | Attaches runtime focus/resize listeners to `window`. |
 | `attachCanvasEvents` | Attaches pointer/keyboard listeners to the canvas. |
 | `touchSelectionMode` | `"long-press"`, `"drag"`, or `"off"`. |
@@ -227,7 +232,7 @@ Hook return behavior:
 | Return value | Effect |
 | --- | --- |
 | `string` | Replace the payload text. |
-| `null` | Drop the payload. |
+| `null` | Drop the payload. Queries in dropped output, such as a cursor position request, get no reply. |
 | `void` | Pass the original text through. |
 
 ## Runtime updates

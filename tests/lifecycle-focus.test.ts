@@ -202,3 +202,35 @@ test("focusTypingInput focuses the canvas without an IME input", () => {
     expect(sent).toEqual(["\x1b[I"]);
   });
 });
+
+test("a canvas replaced for another renderer keeps its inline style", () => {
+  withFakeDocument((doc) => {
+    const canvas = Object.assign(new FakeFocusable(doc), {
+      style: { cssText: "width: 100%; image-rendering: pixelated;" },
+      parentElement: { replaceChild: () => {} },
+    });
+    const replacement = Object.assign(new FakeFocusable(doc), { style: { cssText: "" } });
+    Object.assign(doc, { createElement: () => replacement });
+    const noop = () => {};
+    const { replaceCanvas } = createLifecycleCanvasHandlers({
+      getCanvas: () => canvas,
+      setCanvas: noop,
+      getCurrentDpr: () => 1,
+      setCurrentDpr: noop,
+      gridState: {},
+      fontState: { fonts: [] },
+      cleanupCanvasFns: [],
+      clearKittyRenderCaches: noop,
+      destroyWebGPUStageTargets: noop,
+      clearWebGLShaderStages: noop,
+      destroyWebGLStageTargets: noop,
+      getActiveState: () => null,
+      setIsFocused: noop,
+      bindCanvasEvents: noop,
+      setCurrentContextType: noop,
+      setShaderStagesDirty: noop,
+    } as never);
+    replaceCanvas();
+    expect(replacement.style.cssText).toBe(canvas.style.cssText);
+  });
+});

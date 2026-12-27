@@ -23,5 +23,7 @@ export type RuntimeControllerInternalState = {
   backend: RuntimeBackend;
   preferredRenderer: PreferredRenderer;
   rafId: number;
+  /** Changes when the running render loop must end. */
+  loopId: number;
   nextBlinkTime: number;
 };

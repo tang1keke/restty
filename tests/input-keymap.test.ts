@@ -213,3 +213,28 @@ test("mapKeyForPty normalizes only legacy-compatible kitty key payloads", () => 
   expect(mapKeyForPty("\x1b[127;1:3u")).toBe("\x1b[127;1:3u");
   expect(mapKeyForPty("\x1b[3;1:3~")).toBe("\x1b[3;1:3~");
 });
+
+test.each([
+  [{ key: "Enter", shiftKey: true }, "\x1b[27;2;13~"],
+  [{ key: "Enter", ctrlKey: true }, "\x1b[27;5;13~"],
+  [{ key: "Tab", shiftKey: true }, "\x1b[27;2;9~"],
+  [{ key: "Tab", ctrlKey: true }, "\x1b[27;5;9~"],
+  [{ key: "Escape", altKey: true }, "\x1b[27;3;27~"],
+  [{ key: "Backspace", ctrlKey: true }, "\x1b[27;5;127~"],
+  [{ key: "Backspace" }, "\x7f"],
+  [{ key: "Backspace", ctrlKey: true, shiftKey: true }, "\x1b[27;6;127~"],
+  [{ key: "i", code: "KeyI", ctrlKey: true }, "\x1b[27;5;105~"],
+  [{ key: "ㅑ", code: "KeyI", ctrlKey: true }, "\x1b[27;5;105~"],
+  [{ key: "1", code: "Digit1", ctrlKey: true }, "\x1b[27;5;49~"],
+  [{ key: "8", code: "Digit8", altKey: true }, "\x1b[27;3;56~"],
+  [{ key: " ", code: "Space", shiftKey: true }, " "],
+  [{ key: "A", code: "KeyA", shiftKey: true }, "A"],
+  [{ key: "H", code: "KeyH", ctrlKey: true, shiftKey: true }, "\x1b[104;6u"],
+  [{ key: "PageUp", ctrlKey: true }, "\x1b[5;5~"],
+  [{ key: "!", code: "Digit1", shiftKey: true }, "!"],
+  [{ key: "Enter" }, "\r"],
+])("modifyOtherKeys state 2 encodes %o", (init, expected) => {
+  const seq = encodeKeyEvent(keyEvent(init), undefined, 0, true);
+  expect(seq).toBe(expected);
+  expect(mapKeyForPty(seq)).toBe(seq);
+});

@@ -7,6 +7,7 @@ import type {
   ResttyFontInput,
   ResttySearchState,
   ResttyShaderStage,
+  ResttyTerminalOpacity,
 } from "./models";
 
 /**
@@ -47,6 +48,8 @@ export type ResttyRuntimeTerminalApi = {
   applyTheme: (theme: GhosttyTheme, sourceLabel?: string) => void;
   /** Reset colors to the default theme. */
   resetTheme: () => void;
+  /** Change the opacity of a terminal created with the `opacity` option. */
+  setOpacity: (value: ResttyTerminalOpacity) => void;
   /** Clear terminal scrollback and visible content. */
   clearScreen: () => void;
 };

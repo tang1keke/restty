@@ -38,9 +38,9 @@ import { fontHeightUnits, clamp } from "../grid";
 import {
   PREEDIT_BG,
   PREEDIT_ACTIVE_BG,
+  PREEDIT_CARET,
   PREEDIT_FG,
   PREEDIT_UL,
-  PREEDIT_CARET,
   resolveImeAnchor,
   syncImeInputTypography,
 } from "../ime";
@@ -58,6 +58,7 @@ import type {
   ResttyFontHintTarget,
   ResttyFontInput,
   ResttyResolvedFontSource,
+  ResttyTerminalOpacity,
 } from "./core/models";
 import type {
   ResttyRuntimeCallbacks,
@@ -65,7 +66,7 @@ import type {
   ResttyFontResourceLease,
 } from "./core/resources";
 import { getDefaultResttyRuntimeSession } from "./core/session";
-import { fitTextTailToWidth, openLink } from "./create-runtime/runtime-io-utils";
+import { openLink } from "./create-runtime/runtime-io-utils";
 import {
   drawUnderlineStyle,
   drawStrikethrough,
@@ -111,6 +112,8 @@ import {
 } from "./create-runtime/atlas-bitmap-utils";
 import { createShaderStageRuntime } from "./create-runtime/shader-stage-runtime";
 import { createColorGlyphAtlasHelpers } from "./create-runtime/font-runtime/color-glyph-atlas";
+import { createProportionalFaceTest } from "./create-runtime/font-runtime/proportional";
+import { normalizeOpacity } from "./create-runtime/render-opacity";
 import { createRuntimeInputHooks } from "./create-runtime/input-hooks";
 import { createPtyInputRuntime } from "./create-runtime/pty-input-runtime";
 import { createRuntimeInteraction } from "./create-runtime/interaction-runtime";
@@ -148,6 +151,7 @@ export type {
   ResttyShaderStageMode,
   ResttyShaderStageBackend,
   ResttyShaderStageSource,
+  ResttyTerminalOpacity,
   ResttyRuntimeEvent,
   ResttyRuntimeLifecycleState,
 } from "./types";
@@ -236,6 +240,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     ? Number(terminal.nerdIconScale)
     : 1.0;
   const alphaBlending: AlphaBlendingMode = terminal.alphaBlending ?? "linear-corrected";
+  let opacity = terminal.opacity ? normalizeOpacity(terminal.opacity) : null;
   const cleanupFns: Array<() => void> = [];
   const cleanupCanvasFns: Array<() => void> = [];
   const runtimeEvents = createRuntimeEventHub();
@@ -423,6 +428,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     touchSelectionMode,
     touchSelectionLongPressMs,
     touchSelectionMoveThresholdPx,
+    imeCommitHoldMs: terminal.imeCommitHoldMs,
     imeInput,
     cleanupCanvasFns,
     getCanvas: () => canvas,
@@ -494,6 +500,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
 
   inputHandler = createInputHandler({
     getCursorPosition: resolveCursorForCpr,
+    coreAnswersCursorPosition: true,
     sendReply: (data) => {
       ptyTransport.sendInput(data);
     },
@@ -523,16 +530,23 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
       const cellHeightPx = Math.max(1, Math.round(gridState.cellH || heightPx / Math.max(1, rows)));
       return { rows, cols, widthPx, heightPx, cellWidthPx, cellHeightPx };
     },
-    onClipboardWrite: async (text) => {
-      if (!text) return;
-      await writeClipboardText(text);
-    },
-    onClipboardRead: async () => {
-      return (await readClipboardText()) ?? "";
-    },
+    // Without handlers the filter drops OSC 52 and answers nothing.
+    ...(terminal.programClipboardAccess !== false && {
+      onClipboardWrite: async (text: string) => {
+        if (!text) return;
+        await writeClipboardText(text);
+      },
+      onClipboardRead: async () => {
+        return (await readClipboardText()) ?? "";
+      },
+    }),
     getKittyKeyboardFlags: () => {
       if (!wasm || !wasmHandle) return 0;
       return wasm.getKittyKeyboardFlags(wasmHandle);
+    },
+    getModifyOtherKeys: () => {
+      if (!wasm || !wasmHandle) return false;
+      return wasm.getModifyOtherKeys(wasmHandle);
     },
     onWindowOp: () => {},
     onDesktopNotification: callbacks?.onDesktopNotification,
@@ -591,6 +605,10 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
   };
 
   const FONT_SCALE_OVERRIDES = terminal.fontScaleOverrides ?? [];
+  const isProportionalFace = createProportionalFaceTest(
+    fontState,
+    terminal.proportionalFonts ?? [],
+  );
 
   function applyFontSize(value) {
     if (!Number.isFinite(value)) return;
@@ -656,6 +674,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     getFontHinting: () => fontHinting,
     getFontHintTarget: () => fontHintTarget,
     fontScaleOverrides: FONT_SCALE_OVERRIDES,
+    isProportionalFace,
     resolveGlyphPixelMode,
     atlasBitmapToRGBA,
     padAtlasRGBA,
@@ -683,6 +702,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     attachCanvasEvents,
     attachWindowEvents,
     autoResize,
+    maxCanvasSize: terminal.maxCanvasSize,
     imeInput,
     cleanupFns,
     cleanupCanvasFns,
@@ -813,6 +833,12 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     }
   }
 
+  function setOpacity(value: ResttyTerminalOpacity) {
+    if (!opacity) return;
+    opacity = normalizeOpacity(value);
+    needsRender = true;
+  }
+
   async function setFonts(fonts: ResttyFontInput[]) {
     configuredFonts = resolveFontInputs(fonts);
     fontPromise = null;
@@ -933,6 +959,9 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     get defaultBg() {
       return defaultBg;
     },
+    get opacity() {
+      return opacity;
+    },
     reportTermSize,
     resolveCursorPosition,
     reportCursor,
@@ -964,6 +993,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     getFontHintTarget: () => fontHintTarget,
     isSymbolFont,
     isColorEmojiFont,
+    isProportionalFace,
     fontAdvanceUnits,
     shapeClusterWithFont,
     fontMaxCellSpan,
@@ -1028,12 +1058,11 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     resolveSymbolConstraint,
     isGraphicsElement,
     glyphWidthUnits,
-    fitTextTailToWidth,
     PREEDIT_BG,
     PREEDIT_UL,
     PREEDIT_ACTIVE_BG,
-    PREEDIT_CARET,
     PREEDIT_FG,
+    PREEDIT_CARET,
     resizeState,
     RESIZE_OVERLAY_HOLD_MS,
     RESIZE_OVERLAY_FADE_MS,
@@ -1150,6 +1179,8 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     },
     platform: {
       imeInput,
+      keyboardTarget: mount.keyboardTarget,
+      clipboardShortcuts: terminal.clipboardShortcuts,
       attachWindowEvents,
       isMacPlatform,
       KITTY_FLAG_REPORT_EVENTS,
@@ -1167,11 +1198,13 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     },
     render: {
       initialPreferredRenderer: terminal.renderer ?? "auto",
+      transparent: opacity !== null,
       CURSOR_BLINK_MS,
       RESIZE_ACTIVE_MS,
       BACKGROUND_RENDER_FPS,
       tickWebGPU,
       tickWebGL,
+      onFrame: callbacks?.onFrame,
     },
     lifecycle: {
       cleanupFns,
@@ -1200,6 +1233,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
       setFontHintTarget,
       setFonts,
       resetTheme,
+      setOpacity,
     },
     search: {
       setQuery: searchRuntime.setQuery,

@@ -17,5 +17,6 @@ export type CreateFontRuntimeGridHelpersOptions = {
   ptyTransport: PtyTransport;
   setNeedsRender: () => void;
   markSearchDirty?: () => void;
+  isProportionalFace: (entry: FontEntry) => boolean;
   shapeClusterWithFont: (entry: FontEntry, text: string) => { advance: number };
 };

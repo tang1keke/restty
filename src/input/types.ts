@@ -91,6 +91,10 @@ export type InputHandlerOptions = {
    */
   getCursorPosition?: () => CursorPosition;
   /**
+   * Leave cursor position reports to the terminal core that receives the output.
+   */
+  coreAnswersCursorPosition?: boolean;
+  /**
    * Sink for output replies (CPR/DA/mouse).
    */
   sendReply?: (data: string) => void;
@@ -136,6 +140,10 @@ export type InputHandlerOptions = {
    * Return active Kitty keyboard protocol flags (CSI ? u query result).
    */
   getKittyKeyboardFlags?: () => number;
+  /**
+   * Return whether xterm's modifyOtherKeys state 2 is active (CSI > 4 ; 2 m).
+   */
+  getModifyOtherKeys?: () => boolean;
 };
 
 /**

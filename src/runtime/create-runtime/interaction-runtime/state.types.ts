@@ -15,6 +15,8 @@ export type RuntimeGridState = {
 export type RuntimeImeState = {
   composing: boolean;
   preedit: string;
+  /** Committed text still drawn because the program has not answered it. */
+  held?: { text: string; until: number } | null;
   selectionStart: number;
   selectionEnd: number;
 };

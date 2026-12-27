@@ -55,6 +55,7 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
     const newCanvas = document.createElement("canvas");
     newCanvas.id = canvas.id;
     newCanvas.className = canvas.className;
+    newCanvas.style.cssText = canvas.style.cssText;
     parent.replaceChild(newCanvas, canvas);
     deps.setCanvas(newCanvas);
     deps.setIsFocused(
@@ -80,17 +81,38 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
     deps.setShaderStagesDirty(true);
   }
 
+  function exceedsLimit(width: number, height: number): boolean {
+    const limit = deps.maxCanvasSize;
+    if (!limit) return false;
+    return width > limit.dimension || height > limit.dimension || width * height > limit.area;
+  }
+
+  /** Factor that brings a size down to the limit, or up to it. */
+  function limitScale(width: number, height: number): number {
+    const limit = deps.maxCanvasSize;
+    if (!limit) return Infinity;
+    return Math.min(
+      limit.dimension / width,
+      limit.dimension / height,
+      Math.sqrt(limit.area / (width * height)),
+    );
+  }
+
   function updateSize(force = false) {
     const canvas = deps.getCanvas();
-    const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       // A font change can require a new grid even if the canvas returns at the same size.
       pendingRefresh ||= force;
       return;
     }
-    const nextWidth = Math.max(1, Math.floor(rect.width * dpr));
-    const nextHeight = Math.max(1, Math.floor(rect.height * dpr));
+    const dpr = Math.min(window.devicePixelRatio || 1, limitScale(rect.width, rect.height));
+    let nextWidth = Math.max(1, Math.round(rect.width * dpr));
+    let nextHeight = Math.max(1, Math.round(rect.height * dpr));
+    if (exceedsLimit(nextWidth, nextHeight)) {
+      nextWidth = Math.max(1, Math.floor(rect.width * dpr));
+      nextHeight = Math.max(1, Math.floor(rect.height * dpr));
+    }
     const sizeChanged =
       nextWidth !== canvas.width || nextHeight !== canvas.height || dpr !== deps.getCurrentDpr();
     if (!sizeChanged && !force && !pendingRefresh) return;
@@ -121,8 +143,23 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
       deps.setCurrentDpr(dpr);
     }
 
-    const metrics = deps.computeCellMetrics();
+    let metrics = deps.computeCellMetrics();
     if (!metrics) return;
+    // Cells are whole pixels, so step the font size down until the grid fits.
+    while (
+      metrics.fontSizePx > 1 &&
+      exceedsLimit(nextCols * metrics.cellW, nextRows * metrics.cellH)
+    ) {
+      const scale = limitScale(nextCols * metrics.cellW, nextRows * metrics.cellH);
+      const fontSizePx = Math.max(
+        1,
+        Math.min(metrics.fontSizePx - 1, Math.floor(metrics.fontSizePx * scale)),
+      );
+      deps.setCurrentDpr((deps.getCurrentDpr() * fontSizePx) / metrics.fontSizePx);
+      const smaller = deps.computeCellMetrics();
+      if (!smaller) return;
+      metrics = smaller;
+    }
 
     const canvas = deps.getCanvas();
     canvas.width = Math.max(1, nextCols * metrics.cellW);

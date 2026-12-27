@@ -1,5 +1,5 @@
 import type { DesktopNotification } from "../../input";
-import type { WebGPUCoreState } from "../../renderer";
+import type { WebGPUCoreOptions, WebGPUCoreState } from "../../renderer";
 import type { ResttyWasm } from "../../wasm";
 import type { Font as TextShaperFont } from "text-shaper";
 import type { ResttyResolvedFontSource, ResttySearchState } from "./models";
@@ -36,7 +36,10 @@ export type ResttyRuntimeSession = {
   /** Lazily initialize and return the WASM module. */
   getWasm: () => Promise<ResttyWasm>;
   /** Lazily initialize and return the WebGPU renderer core for a canvas. */
-  getWebGPUCore: (canvas: HTMLCanvasElement) => Promise<WebGPUCoreState | null>;
+  getWebGPUCore: (
+    canvas: HTMLCanvasElement,
+    options?: WebGPUCoreOptions,
+  ) => Promise<WebGPUCoreState | null>;
   /** Return the shared font resource store for this session/tab. */
   getFontResourceStore?: () => ResttyFontResourceStore;
   /** Subscribe to WASM log output. */
@@ -53,4 +56,9 @@ export type ResttyRuntimeCallbacks = {
   onDesktopNotification?: (notification: DesktopNotification) => void;
   /** Terminal search state changed. */
   onSearchState?: (state: ResttySearchState) => void;
+  /**
+   * A frame was drawn. Its pixels can be read from the canvas until the callback returns.
+   * The canvas changes when the renderer does.
+   */
+  onFrame?: (canvas: HTMLCanvasElement) => void;
 };

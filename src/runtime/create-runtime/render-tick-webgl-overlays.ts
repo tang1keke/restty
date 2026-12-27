@@ -1,3 +1,4 @@
+import { drawPreedit } from "./render-tick-preedit";
 import type { Color } from "../../renderer";
 import type { WebGLTickContext } from "./render-tick-webgl.types";
 
@@ -9,7 +10,7 @@ export function populateWebGLOverlays(ctx: WebGLTickContext) {
     cursor,
     cursorStyle,
     cursorCell,
-    cursorImeAnchor,
+    preedit,
     cellW,
     cellH,
     primaryScale,
@@ -18,29 +19,16 @@ export function populateWebGLOverlays(ctx: WebGLTickContext) {
     yPad,
     underlineOffsetPx,
     underlineThicknessPx,
-    bgData,
-    underlineData,
     cursorData,
     fgRectData,
     overlayData,
-    scaleByFont,
-    getGlyphQueue,
     getOverlayGlyphQueue,
     getGlyphSet,
   } = ctx;
 
   const {
     fontState,
-    pickFontIndexForText,
-    fitTextTailToWidth,
     shapeClusterWithFont,
-    noteColorGlyphText,
-    imeState,
-    PREEDIT_BG,
-    PREEDIT_UL,
-    PREEDIT_ACTIVE_BG,
-    PREEDIT_CARET,
-    PREEDIT_FG,
     resizeState,
     RESIZE_OVERLAY_HOLD_MS,
     RESIZE_OVERLAY_FADE_MS,
@@ -56,84 +44,7 @@ export function populateWebGLOverlays(ctx: WebGLTickContext) {
     syncScrollbar,
   } = deps;
 
-  if (cursor && imeState.preedit) {
-    const preeditText = imeState.preedit;
-    const preeditFontIndex = pickFontIndexForText(preeditText, 1);
-    const preeditEntry = fontState.fonts[preeditFontIndex] ?? fontState.fonts[0];
-    const preeditScale = scaleByFont[preeditFontIndex] ?? primaryScale;
-    const preeditRow = cursorImeAnchor?.row ?? cursorCell?.row ?? cursor.row;
-    const preeditCol = cursorImeAnchor?.col ?? cursorCell?.col ?? cursor.col;
-    const maxPreeditWidthPx = Math.max(cellW, (cols - preeditCol) * cellW);
-    const fittedPreedit = fitTextTailToWidth(preeditText, maxPreeditWidthPx, (value) => {
-      if (!value) return 0;
-      return shapeClusterWithFont(preeditEntry, value).advance * preeditScale;
-    });
-    const visiblePreeditText = fittedPreedit.text;
-    if (!visiblePreeditText) {
-      // nothing visible in viewport
-    } else {
-      const shaped = shapeClusterWithFont(preeditEntry, visiblePreeditText);
-      noteColorGlyphText(preeditEntry, visiblePreeditText, shaped);
-      const glyphSet = getGlyphSet(preeditFontIndex);
-      for (const glyph of shaped.glyphs) glyphSet.add(glyph.glyphId);
-      const baseY = preeditRow * cellH + yPad + baselineOffset;
-      const x = preeditCol * cellW;
-      const advancePx = shaped.advance * preeditScale;
-      const widthPx = Math.max(
-        cellW,
-        Math.min(maxPreeditWidthPx, Math.max(fittedPreedit.widthPx, advancePx)),
-      );
-      const rowY = preeditRow * cellH;
-      pushRect(bgData, x, rowY, widthPx, cellH, PREEDIT_BG);
-      const thickness = underlineThicknessPx;
-      const underlineBaseY = clamp(
-        baseY + underlineOffsetPx,
-        rowY + 1,
-        rowY + cellH - thickness - 1,
-      );
-      pushRect(underlineData, x, underlineBaseY, widthPx, thickness, PREEDIT_UL);
-      const selectionOffset = fittedPreedit.offset;
-      const rawSelStart = imeState.selectionStart || 0;
-      const rawSelEnd = imeState.selectionEnd || 0;
-      const selStart = Math.max(
-        0,
-        Math.min(visiblePreeditText.length, rawSelStart - selectionOffset),
-      );
-      const selEnd = Math.max(
-        selStart,
-        Math.min(visiblePreeditText.length, rawSelEnd - selectionOffset),
-      );
-      if (selEnd > selStart) {
-        const leftWidth =
-          shapeClusterWithFont(preeditEntry, visiblePreeditText.slice(0, selStart)).advance *
-          preeditScale;
-        const selWidth =
-          shapeClusterWithFont(preeditEntry, visiblePreeditText.slice(selStart, selEnd)).advance *
-          preeditScale;
-        pushRect(bgData, x + leftWidth, rowY, selWidth, cellH, PREEDIT_ACTIVE_BG);
-        pushRect(underlineData, x + leftWidth, underlineBaseY, selWidth, thickness, PREEDIT_UL);
-      } else {
-        const caretWidth = Math.max(1, Math.floor(cellW * 0.1));
-        const caretX =
-          x +
-          shapeClusterWithFont(preeditEntry, visiblePreeditText.slice(0, selStart)).advance *
-            preeditScale;
-        pushRect(cursorData, caretX, rowY + 2, caretWidth, cellH - 4, PREEDIT_CARET);
-      }
-      getGlyphQueue(preeditFontIndex).push({
-        x,
-        baseY,
-        xPad: 0,
-        fg: PREEDIT_FG,
-        bg: PREEDIT_BG,
-        shaped,
-        fontIndex: preeditFontIndex,
-        scale: preeditScale,
-        cellWidth: widthPx,
-        symbolLike: false,
-      });
-    }
-  }
+  if (preedit) drawPreedit({ ...ctx, preedit });
 
   const resizeAge = performance.now() - resizeState.lastAt;
   if (

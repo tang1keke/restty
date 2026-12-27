@@ -38,6 +38,7 @@ export type LifecycleThemeSizeDeps = {
   attachCanvasEvents: boolean;
   attachWindowEvents: boolean;
   autoResize: boolean;
+  maxCanvasSize?: { dimension: number; area: number };
   imeInput: HTMLTextAreaElement | null;
   cleanupFns: Array<() => void>;
   cleanupCanvasFns: Array<() => void>;
@@ -76,7 +77,7 @@ export type LifecycleThemeSizeDeps = {
   getWasm: () => ResttyWasm | null;
   getWasmHandle: () => number;
   bindCanvasEvents: () => void;
-  computeCellMetrics: () => { cellW: number; cellH: number } | null;
+  computeCellMetrics: () => { cellW: number; cellH: number; fontSizePx: number } | null;
   updateGrid: () => void;
   clearKittyRenderCaches: () => void;
   sendKeyInput: (text: string, source?: string) => void;

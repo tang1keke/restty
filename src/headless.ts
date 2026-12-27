@@ -253,6 +253,11 @@ export class ResttyHeadlessTerminal {
     return this.wasm.getKittyKeyboardFlags(this.wasmHandle);
   }
 
+  getModifyOtherKeys(): boolean {
+    this.assertUsable();
+    return this.wasm.getModifyOtherKeys(this.wasmHandle);
+  }
+
   getKittyPlacements(): KittyPlacement[] {
     this.assertUsable();
     return this.wasm.getKittyPlacements(this.wasmHandle);

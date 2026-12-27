@@ -158,3 +158,28 @@ test("bundled Fira Code changes operator shaping even when glyph count stays the
     ),
   ).toBe(true);
 });
+
+test("resolveLigatureRun shapes the text beside a preedit on its own", () => {
+  const text = "a==>=b";
+  const run = (col: number) =>
+    resolveLigatureRun({
+      idx: col,
+      row: 0,
+      col,
+      cols: text.length,
+      contentTags: null,
+      styleFlags: null,
+      linkIds: null,
+      fgBytes: new Uint8Array(text.length * 4),
+      bgBytes: null,
+      ulBytes: null,
+      ulStyle: null,
+      cursorBlock: false,
+      cursorCell: null,
+      preedit: { row: 0, cells: [], start: 3, end: 4, caretCol: null },
+      readCellCluster: (idx) => ({ cp: text.codePointAt(idx)!, text: text[idx], span: 1 }),
+    });
+  expect(run(1)?.text).toBe("==");
+  expect(run(3)).toBeNull();
+  expect(run(4)).toBeNull();
+});

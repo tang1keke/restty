@@ -12,6 +12,16 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 
 ### Features
 
+- Support xterm's modifyOtherKeys state 2 (`CSI > 4 ; 2 m`), so programs that ask for it, such as tmux with `extended-keys`, can tell Shift+Enter, Ctrl+Tab, Ctrl+Backspace or Ctrl+digit apart.
+- Add the `opacity` terminal option and `terminal.setOpacity()` for a translucent canvas with separate foreground and background opacity.
+- Add the `onFrame` callback, called with the canvas right after each frame is drawn.
+- Add the `proportionalFonts` terminal option for primary fonts whose glyphs differ in width.
+- Add the `programClipboardAccess` terminal option; `false` ignores OSC 52 clipboard reads and writes.
+- Add the `clipboardShortcuts` terminal option; `"ctrl-shift"` keeps Ctrl+C and Ctrl+V for the program.
+- Add the `keyboardTarget` mount option to handle keys on an element instead of the window.
+- Add the `maxCanvasSize` terminal option to limit the canvas backing size.
+- Add the `imeCommitHoldMs` terminal option to keep committed IME text on screen until the program answers.
+
 ### Fixes
 
 - Keep the grid stable while hidden and apply deferred sizing when the canvas becomes visible.
@@ -23,6 +33,12 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Report one focus-in when the terminal gains focus and one focus-out when it loses it, including when the window does.
 - Send Shift, Alt and Ctrl with F1-F12, Page Up, Page Down, Insert and Delete, send Alt+character as ESC plus the character, and use the physical key for Ctrl and Alt chords on non-Latin layouts.
 - Send Ctrl+Shift+letter as `CSI u` with its modifiers instead of the bare control character, matching Ghostty. Ctrl+Shift+Z no longer suspends the program.
+- Answer cursor position reports from the terminal core, so the column is right after wide characters and wrapped lines.
+- Draw IME preedit text on the grid, one character at a time, with the font and cell width it will have once committed. It hides the cells beneath and stays inside the row.
+- Extend cell backgrounds in the last column and row to the canvas edge, and size the canvas to the nearest physical pixel.
+- Keep the canvas's inline style when it is replaced to switch renderers.
+- Draw a bold face named after the primary font (`<name> bold`) at the primary font's scale instead of adjusting it as a fallback.
+- Commit the IME text and send the key when the input method passes on Enter, an arrow or a Ctrl chord during a composition, instead of dropping the key.
 
 ### Internal
 

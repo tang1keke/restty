@@ -21,7 +21,7 @@ export function ctrlCharForKey(key: string): string {
  * Letters are sent in lowercase with Shift, `@` as itself without the Shift that typed it.
  */
 export function encodeCtrlShiftKey(event: KeyboardEvent, key: string): string {
-  if (!event.shiftKey) return "";
+  if (!event.ctrlKey || !event.shiftKey) return "";
   if (key === "@") return `\x1b[64;${modifierCode(event) - 1}u`;
   // Caps Lock with Shift types a lowercase letter, which stays a control character.
   if (!/^[A-Z]$/.test(key)) return "";

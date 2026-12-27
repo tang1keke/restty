@@ -26,7 +26,14 @@ afterEach(() => {
 });
 
 function createLoopHarness(
-  options: { synchronizedOutput?: () => boolean; imageChanged?: () => boolean } = {},
+  options: {
+    synchronizedOutput?: () => boolean;
+    imageChanged?: () => boolean;
+    onFrame?: (harness: {
+      sharedState: RuntimeControllerSharedState;
+      internalState: { loopId: number };
+    }) => void;
+  } = {},
 ) {
   const renderUpdates: number[] = [];
   const ticks: number[] = [];
@@ -54,6 +61,7 @@ function createLoopHarness(
     backend: "webgpu" as const,
     preferredRenderer: "webgpu" as const,
     rafId: 0,
+    loopId: 0,
     nextBlinkTime: performance.now() + 600,
   };
   const { loop } = createRuntimeControllerRenderLoop({
@@ -67,8 +75,11 @@ function createLoopHarness(
     isSynchronizedOutput: options.synchronizedOutput ?? (() => false),
     tickWebGPU: () => {
       ticks.push(1);
+      return true;
     },
-    tickWebGL: () => {},
+    tickWebGL: () => false,
+    getCanvas: () => ({}) as HTMLCanvasElement,
+    onFrame: () => options.onFrame?.({ sharedState, internalState }),
   });
   const gpuState = { device: {} } as WebGPUState;
   return { loop, sharedState, renderUpdates, ticks, gpuState };
@@ -117,4 +128,53 @@ test("image frame changes render without new terminal output", () => {
   harness.loop(harness.gpuState);
   expect(harness.ticks).toEqual([1]);
   expect(harness.sharedState.needsRender).toBe(false);
+});
+
+function countScheduledFrames(run: () => void): number {
+  let scheduled = 0;
+  globalThis.requestAnimationFrame = () => (scheduled += 1);
+  run();
+  return scheduled;
+}
+
+test("a redraw requested by onFrame is kept for the next frame", () => {
+  const harness = createLoopHarness({
+    onFrame: ({ sharedState }) => {
+      sharedState.needsRender = harness.ticks.length < 2;
+    },
+  });
+  harness.loop(harness.gpuState);
+  expect(harness.sharedState.needsRender).toBe(true);
+  harness.loop(harness.gpuState);
+  expect(harness.ticks.length).toBe(2);
+  expect(harness.sharedState.needsRender).toBe(false);
+});
+
+test("the loop ends when onFrame destroys or reinitializes the runtime", () => {
+  const harness = createLoopHarness({
+    onFrame: ({ internalState }) => {
+      internalState.loopId += 1;
+    },
+  });
+  expect(countScheduledFrames(() => harness.loop(harness.gpuState))).toBe(0);
+});
+
+test("an exception in onFrame is reported and the loop goes on", () => {
+  const originalError = console.error;
+  const errors: unknown[] = [];
+  console.error = (...args: unknown[]) => {
+    errors.push(args[0]);
+  };
+  try {
+    const harness = createLoopHarness({
+      onFrame: () => {
+        throw new Error("capture failed");
+      },
+    });
+    expect(countScheduledFrames(() => harness.loop(harness.gpuState))).toBe(1);
+    expect(harness.sharedState.needsRender).toBe(false);
+  } finally {
+    console.error = originalError;
+  }
+  expect(errors).toEqual(["[restty] onFrame callback error:"]);
 });

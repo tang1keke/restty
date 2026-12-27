@@ -1,5 +1,5 @@
 /// <reference types="@webgpu/types" />
-import type { WebGPUCoreState, WebGPUState } from "../types";
+import type { WebGPUCoreOptions, WebGPUCoreState, WebGPUState } from "../types";
 import { GLYPH_SHADER, GLYPH_SHADER_NEAREST } from "../shaders/glyph-wgsl";
 import { RECT_SHADER } from "../shaders/rect";
 
@@ -22,13 +22,20 @@ function configureContextFormat(
   device: GPUDevice,
   preferredFormat: GPUTextureFormat,
   srgbFormat: GPUTextureFormat,
+  alphaMode: GPUCanvasAlphaMode,
 ): { format: GPUTextureFormat; srgbSwapchain: boolean } {
+  if (alphaMode === "premultiplied") {
+    // The page composites in sRGB. An sRGB attachment would encode premultiplied
+    // channels above their alpha.
+    context.configure({ device, format: preferredFormat, alphaMode });
+    return { format: preferredFormat, srgbSwapchain: false };
+  }
   let format = preferredFormat;
   try {
-    context.configure({ device, format: srgbFormat, alphaMode: "opaque" });
+    context.configure({ device, format: srgbFormat, alphaMode });
     format = srgbFormat;
   } catch {
-    context.configure({ device, format: preferredFormat, alphaMode: "opaque" });
+    context.configure({ device, format: preferredFormat, alphaMode });
   }
   return { format, srgbSwapchain: format.endsWith("-srgb") };
 }
@@ -37,6 +44,7 @@ function createWebGPUCoreState(
   device: GPUDevice,
   format: GPUTextureFormat,
   srgbSwapchain: boolean,
+  alphaMode: GPUCanvasAlphaMode,
 ): WebGPUCoreState {
   // Quad vertices for instanced rendering
   const quadVertices = new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]);
@@ -54,8 +62,23 @@ function createWebGPUCoreState(
   const glyphNearestModule = device.createShaderModule({ code: GLYPH_SHADER_NEAREST });
 
   // Rect pipeline
-  const rectPipeline = device.createRenderPipeline({
-    layout: "auto",
+  // The layout is explicit because both pipelines share one bind group.
+  const rectLayout = device.createPipelineLayout({
+    bindGroupLayouts: [
+      device.createBindGroupLayout({
+        entries: [
+          {
+            binding: 0,
+            visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+            buffer: { type: "uniform" },
+          },
+        ],
+      }),
+    ],
+  });
+  const createRectPipeline = (blend?: GPUBlendState) =>
+    device.createRenderPipeline({
+      layout: rectLayout,
     vertex: {
       module: rectModule,
       entryPoint: "vsMain",
@@ -78,26 +101,15 @@ function createWebGPUCoreState(
     fragment: {
       module: rectModule,
       entryPoint: "fsMain",
-      targets: [
-        {
-          format,
-          blend: {
-            color: {
-              srcFactor: "one",
-              dstFactor: "one-minus-src-alpha",
-              operation: "add",
-            },
-            alpha: {
-              srcFactor: "one",
-              dstFactor: "one-minus-src-alpha",
-              operation: "add",
-            },
-          },
-        },
-      ],
+      targets: [{ format, blend }],
     },
     primitive: { topology: "triangle-list", cullMode: "none" },
   });
+  const rectPipeline = createRectPipeline({
+    color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+    alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+  });
+  const rectReplacePipeline = createRectPipeline();
 
   // Glyph pipeline
   const glyphPipeline = device.createRenderPipeline({
@@ -204,7 +216,9 @@ function createWebGPUCoreState(
     device,
     format,
     srgbSwapchain,
+    alphaMode,
     rectPipeline,
+    rectReplacePipeline,
     glyphPipeline,
     glyphPipelineNearest,
     vertexBuffer,
@@ -212,7 +226,10 @@ function createWebGPUCoreState(
 }
 
 /** Initialize shared WebGPU core state (device, pipelines, vertex buffer) from a canvas. */
-export async function initWebGPUCore(canvas: HTMLCanvasElement): Promise<WebGPUCoreState | null> {
+export async function initWebGPUCore(
+  canvas: HTMLCanvasElement,
+  options: WebGPUCoreOptions = {},
+): Promise<WebGPUCoreState | null> {
   if (!navigator.gpu) return null;
 
   const adapter = await navigator.gpu.requestAdapter();
@@ -222,15 +239,17 @@ export async function initWebGPUCore(canvas: HTMLCanvasElement): Promise<WebGPUC
   const context = canvas.getContext("webgpu");
   if (!context) return null;
 
+  const alphaMode = options.transparent ? "premultiplied" : "opaque";
   const { preferredFormat, srgbFormat } = getPreferredAndSrgbFormats();
   const { format, srgbSwapchain } = configureContextFormat(
     context,
     device,
     preferredFormat,
     srgbFormat,
+    alphaMode,
   );
 
-  return createWebGPUCoreState(device, format, srgbSwapchain);
+  return createWebGPUCoreState(device, format, srgbSwapchain, alphaMode);
 }
 
 /**
@@ -247,7 +266,7 @@ export async function initWebGPU(
   if (!context) return null;
 
   try {
-    context.configure({ device: core.device, format: core.format, alphaMode: "opaque" });
+    context.configure({ device: core.device, format: core.format, alphaMode: core.alphaMode });
   } catch {
     return null;
   }
@@ -270,7 +289,9 @@ export async function initWebGPU(
     context,
     format: core.format,
     srgbSwapchain: core.srgbSwapchain,
+    alphaMode: core.alphaMode,
     rectPipeline: core.rectPipeline,
+    rectReplacePipeline: core.rectReplacePipeline,
     glyphPipeline: core.glyphPipeline,
     glyphPipelineNearest: core.glyphPipelineNearest,
     rectBindGroup,

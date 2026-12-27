@@ -31,6 +31,7 @@ export type {
   ResttyShaderStageMode,
   ResttyShaderStageBackend,
   ResttyShaderStageSource,
+  ResttyTerminalOpacity,
 } from "../runtime/core/models";
 export type {
   ResttyTerminalConfig,

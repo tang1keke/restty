@@ -1,3 +1,6 @@
+import { hasPreedit, resolvePreedit } from "./render-tick-preedit";
+import { resolveClearColor } from "./render-opacity";
+import { isPrimaryBoldFace } from "./codepoint-utils";
 import { cursorSpan } from "./render-tick-cursor";
 import type { Color, WebGLState } from "../../renderer";
 import { fallbackEmScale } from "../../fonts";
@@ -72,7 +75,8 @@ export function buildWebGLTickContext(
     gl.FRAMEBUFFER,
     hasShaderStages && stageTargets ? stageTargets.sceneFramebuffer : null,
   );
-  gl.clearColor(defaultBg[0], defaultBg[1], defaultBg[2], defaultBg[3]);
+  const clearColor = resolveClearColor(defaultBg, deps.opacity);
+  gl.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
   gl.clear(gl.COLOR_BUFFER_BIT);
 
   updateGrid();
@@ -141,7 +145,7 @@ export function buildWebGLTickContext(
   const cursorStyle = cursor
     ? resolveCursorStyle(cursor, {
         focused: isFocused || imeFocused,
-        preedit: Boolean(imeState.preedit),
+        preedit: hasPreedit(imeState),
         blinkVisible,
       })
     : null;
@@ -190,6 +194,7 @@ export function buildWebGLTickContext(
   if (cursorImeAnchor) {
     updateImePosition(cursorImeAnchor, cellW, cellH);
   }
+  const preedit = cursor ? resolvePreedit(imeState, cursorImeAnchor ?? cursor, cols) : null;
 
   const bgData: number[] = [];
   const selectionData: number[] = [];
@@ -217,7 +222,7 @@ export function buildWebGLTickContext(
 
   const scaleByFont = fontState.fonts.map((entry, idx) => {
     if (!entry?.font) return primaryScale;
-    if (idx === 0) return primaryScale;
+    if (idx === 0 || isPrimaryBoldFace(entry, primaryEntry)) return primaryScale;
     const baseScale = baseScaleByFont[idx] ?? primaryScale;
     const preserveNaturalSymbolScale = isSymbolFont(entry) && !isAppleSymbolsFont(entry);
     if (preserveNaturalSymbolScale) {
@@ -351,7 +356,7 @@ export function buildWebGLTickContext(
     blinkVisible,
     cursorStyle,
     cursorCell,
-    cursorImeAnchor,
+    preedit,
     cellW,
     cellH,
     fontSizePx,

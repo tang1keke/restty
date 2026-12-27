@@ -115,19 +115,19 @@ export function createPtyInputRuntime(options: PtyInputRuntimeOptions): PtyInput
     }
   }
 
-  function sendKeyInput(text: string, source = "key"): void {
-    if (!text) return;
+  function sendKeyInput(text: string, source = "key"): boolean {
+    if (!text) return false;
     const intercepted = runBeforeInputHook(text, source);
-    if (!intercepted) return;
+    if (!intercepted) return false;
     if (source !== "program" && shouldClearSelection()) {
       clearSelection();
     }
     if (ptyTransport.isConnected()) {
       const payload = inputHandler.mapKeyForPty(intercepted);
-      ptyTransport.sendInput(payload);
-      return;
+      return ptyTransport.sendInput(payload);
     }
     sendInput(intercepted, source, { skipHooks: true });
+    return false;
   }
 
   function sendPasteText(text: string): void {

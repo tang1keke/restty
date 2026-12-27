@@ -106,6 +106,13 @@ export type ResttyResolvedFontSource =
  * - off: disable touch selection entirely
  */
 export type ResttyTouchSelectionMode = "drag" | "long-press" | "off";
+/** Opacity of a translucent terminal, from 0 to 1. */
+export type ResttyTerminalOpacity = {
+  /** Text, decorations, cursor and images. */
+  foreground: number;
+  /** Default background, cell backgrounds and selection. */
+  background: number;
+};
 /** Hinting target mode used when TrueType hinting is enabled. */
 export type ResttyFontHintTarget = "auto" | "light" | "normal";
 
