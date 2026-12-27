@@ -1,4 +1,4 @@
-import { hasPreedit } from "./render-tick-preedit";
+import { hasPreedit, resolvePreedit } from "./render-tick-preedit";
 import { resolveClearColor } from "./render-opacity";
 import { cursorSpan } from "./render-tick-cursor";
 import type { WebGPUState } from "../../renderer";
@@ -170,6 +170,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState): boolean {
   if (cursorImeAnchor) {
     updateImePosition(cursorImeAnchor, cellW, cellH);
   }
+  const preedit = cursor ? resolvePreedit(imeState, cursorImeAnchor ?? cursor, cols) : null;
 
   const frame = collectWebGPUCellPass({
     deps,
@@ -208,9 +209,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState): boolean {
     deps,
     state,
     frame,
-    cursor,
-    cursorImeAnchor,
-    cursorCell,
+    preedit,
     cols,
     cellW,
     cellH,

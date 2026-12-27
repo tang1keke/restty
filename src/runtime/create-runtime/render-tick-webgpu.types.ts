@@ -1,3 +1,4 @@
+import type { PreeditLayout } from "./render-tick-preedit";
 import type { CursorCell } from "./render-tick-cursor";
 import type { FontEntry, FontManagerState } from "../../fonts";
 import type { NerdConstraint } from "../../fonts/nerd-constraints";
@@ -258,6 +259,7 @@ export type SharedTickDeps = {
   PREEDIT_UL: Color;
   PREEDIT_ACTIVE_BG: Color;
   PREEDIT_FG: Color;
+  PREEDIT_CARET: Color;
   resizeState: { lastAt: number; cols: number; rows: number };
   RESIZE_OVERLAY_HOLD_MS: number;
   RESIZE_OVERLAY_FADE_MS: number;
@@ -416,12 +418,10 @@ export type CollectWebGPUCellPassParams = {
 };
 
 export type AugmentWebGPUFrameParams = {
-  deps: SharedTickDeps & { canvas: HTMLCanvasElement; imeState: RuntimeTickDeps["imeState"] };
+  deps: SharedTickDeps & { canvas: HTMLCanvasElement };
   state: WebGPUState;
   frame: WebGPUFrame;
-  cursor: RenderState["cursor"];
-  cursorImeAnchor: { row: number; col: number } | null;
-  cursorCell: CursorCell | null;
+  preedit: PreeditLayout | null;
   cols: number;
   cellW: number;
   cellH: number;

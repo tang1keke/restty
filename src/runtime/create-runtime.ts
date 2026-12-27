@@ -38,6 +38,7 @@ import { fontHeightUnits, clamp } from "../grid";
 import {
   PREEDIT_BG,
   PREEDIT_ACTIVE_BG,
+  PREEDIT_CARET,
   PREEDIT_FG,
   PREEDIT_UL,
   resolveImeAnchor,
@@ -1060,6 +1061,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     PREEDIT_UL,
     PREEDIT_ACTIVE_BG,
     PREEDIT_FG,
+    PREEDIT_CARET,
     resizeState,
     RESIZE_OVERLAY_HOLD_MS,
     RESIZE_OVERLAY_FADE_MS,

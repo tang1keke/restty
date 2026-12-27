@@ -1,4 +1,4 @@
-import { drawPreedit, hasPreedit } from "./render-tick-preedit";
+import { drawPreedit } from "./render-tick-preedit";
 import type { Color } from "../../renderer";
 import type { WebGLTickContext } from "./render-tick-webgl.types";
 
@@ -10,7 +10,7 @@ export function populateWebGLOverlays(ctx: WebGLTickContext) {
     cursor,
     cursorStyle,
     cursorCell,
-    cursorImeAnchor,
+    preedit,
     cellW,
     cellH,
     primaryScale,
@@ -29,7 +29,6 @@ export function populateWebGLOverlays(ctx: WebGLTickContext) {
   const {
     fontState,
     shapeClusterWithFont,
-    imeState,
     resizeState,
     RESIZE_OVERLAY_HOLD_MS,
     RESIZE_OVERLAY_FADE_MS,
@@ -45,10 +44,7 @@ export function populateWebGLOverlays(ctx: WebGLTickContext) {
     syncScrollbar,
   } = deps;
 
-  if (cursor && hasPreedit(imeState)) {
-    const anchor = cursorImeAnchor ?? cursorCell ?? cursor;
-    drawPreedit({ ...ctx, row: anchor.row, col: anchor.col });
-  }
+  if (preedit) drawPreedit({ ...ctx, preedit });
 
   const resizeAge = performance.now() - resizeState.lastAt;
   if (

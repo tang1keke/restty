@@ -9,6 +9,18 @@ export type PreeditCell = {
   active: boolean;
   /** Already committed and only waiting for the program. */
   held: boolean;
+  /** Offset in the composed text. */
+  offset: number;
+};
+
+export type PreeditLayout = {
+  row: number;
+  cells: PreeditCell[];
+  /** Columns the text covers, end excluded. */
+  start: number;
+  end: number;
+  /** Column of the insertion point, or null while a segment is being converted. */
+  caretCol: number | null;
 };
 
 type PreeditState = RuntimeTickDeps["imeState"];
@@ -24,9 +36,8 @@ export function hasPreedit(state: PreeditState): boolean {
 }
 
 export type DrawPreeditParams = {
-  deps: SharedTickDeps & { imeState: RuntimeTickDeps["imeState"] };
-  row: number;
-  col: number;
+  deps: SharedTickDeps;
+  preedit: PreeditLayout;
   cols: number;
   cellW: number;
   cellH: number;
@@ -39,6 +50,7 @@ export type DrawPreeditParams = {
   glyphQueueByFont: Map<number, GlyphQueueItem[]>;
   bgData: number[];
   underlineData: number[];
+  cursorData: number[];
   getGlyphSet: (fontIndex: number) => Set<number>;
   getGlyphQueue: (fontIndex: number) => GlyphQueueItem[];
 };
@@ -67,7 +79,7 @@ export function layoutPreedit(
     } else {
       const span = isWideCodepoint(cp) ? 2 : 1;
       const active = offset >= selectionStart && offset < selectionEnd;
-      cells.push({ text: char, col: width, span, active, held: offset < 0 });
+      cells.push({ text: char, col: width, span, active, held: offset < 0, offset });
       width += span;
     }
     offset += char.length;
@@ -85,25 +97,42 @@ export function layoutPreedit(
   return visible;
 }
 
+/** Lay out composed and held text at the cursor, or return null when there is none. */
+export function resolvePreedit(
+  state: PreeditState,
+  anchor: { row: number; col: number } | null | undefined,
+  cols: number,
+): PreeditLayout | null {
+  if (!anchor) return null;
+  const { preedit, selectionStart, selectionEnd } = state;
+  const cells = layoutPreedit(
+    preedit,
+    selectionStart,
+    selectionEnd,
+    anchor.col,
+    cols,
+    heldCommit(state),
+  );
+  if (!cells.length) return null;
+  const last = cells[cells.length - 1];
+  const end = last.col + last.span;
+  const caretCol =
+    preedit && selectionEnd <= selectionStart
+      ? (cells.find((cell) => cell.offset >= selectionStart)?.col ?? end)
+      : null;
+  return { row: anchor.row, cells, start: cells[0].col, end, caretCol };
+}
+
 /** Draw the text an input method is composing over the cells it covers. */
 export function drawPreedit(params: DrawPreeditParams): void {
-  const { deps, row, cellW, cellH, yPad, glyphQueueByFont, bgData, underlineData } = params;
-  const { imeState, fontState, pushRect } = deps;
-  const cells = layoutPreedit(
-    imeState.preedit,
-    imeState.selectionStart,
-    imeState.selectionEnd,
-    params.col,
-    params.cols,
-    heldCommit(imeState),
-  );
-  if (!cells.length) return;
+  const { deps, cellW, cellH, yPad, glyphQueueByFont, bgData, underlineData } = params;
+  const { row, cells, caretCol } = params.preedit;
+  const { fontState, pushRect } = deps;
 
   const rowY = row * cellH;
   const baseY = rowY + yPad + params.baselineOffset;
-  const last = cells[cells.length - 1];
-  const left = cells[0].col * cellW;
-  const right = (last.col + last.span) * cellW;
+  const left = params.preedit.start * cellW;
+  const right = params.preedit.end * cellW;
   for (const [fontIndex, queue] of glyphQueueByFont) {
     glyphQueueByFont.set(
       fontIndex,
@@ -144,5 +173,11 @@ export function drawPreedit(params: DrawPreeditParams): void {
       cellWidth,
       symbolLike: false,
     });
+  }
+
+  if (caretCol !== null) {
+    const width = Math.max(1, Math.floor(cellW * 0.1));
+    const x = Math.min(caretCol * cellW, params.cols * cellW - width);
+    pushRect(params.cursorData, x, rowY + 2, width, cellH - 4, deps.PREEDIT_CARET);
   }
 }

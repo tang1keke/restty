@@ -1,3 +1,4 @@
+import type { PreeditLayout } from "./render-tick-preedit";
 import type { CursorCell } from "./render-tick-cursor";
 import type { FontEntry } from "../../fonts";
 import type { Color, WebGLState } from "../../renderer";
@@ -111,7 +112,7 @@ export type WebGLTickContext = {
   blinkVisible: boolean;
   cursorStyle: number | null;
   cursorCell: CursorCell | null;
-  cursorImeAnchor: { row: number; col: number } | null;
+  preedit: PreeditLayout | null;
   cellW: number;
   cellH: number;
   fontSizePx: number;

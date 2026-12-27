@@ -190,7 +190,11 @@ export function bindImeEvents(options: BindImeEventsOptions) {
 
   const onInput = (event: InputEvent) => {
     if (!getWasmReady() || !getWasmHandle()) return;
-    if (imeState.composing) return;
+    if (imeState.composing) {
+      // The input now has the composed text, so its caret is right before the next frame.
+      syncImeSelection();
+      return;
+    }
     if (suppressNextInput) {
       suppressNextInput = false;
       imeInput.value = "";

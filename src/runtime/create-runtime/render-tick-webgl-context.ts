@@ -1,4 +1,4 @@
-import { hasPreedit } from "./render-tick-preedit";
+import { hasPreedit, resolvePreedit } from "./render-tick-preedit";
 import { resolveClearColor } from "./render-opacity";
 import { isPrimaryBoldFace } from "./codepoint-utils";
 import { cursorSpan } from "./render-tick-cursor";
@@ -194,6 +194,7 @@ export function buildWebGLTickContext(
   if (cursorImeAnchor) {
     updateImePosition(cursorImeAnchor, cellW, cellH);
   }
+  const preedit = cursor ? resolvePreedit(imeState, cursorImeAnchor ?? cursor, cols) : null;
 
   const bgData: number[] = [];
   const selectionData: number[] = [];
@@ -355,7 +356,7 @@ export function buildWebGLTickContext(
     blinkVisible,
     cursorStyle,
     cursorCell,
-    cursorImeAnchor,
+    preedit,
     cellW,
     cellH,
     fontSizePx,
