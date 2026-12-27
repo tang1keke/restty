@@ -55,6 +55,7 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
     const newCanvas = document.createElement("canvas");
     newCanvas.id = canvas.id;
     newCanvas.className = canvas.className;
+    newCanvas.style.cssText = canvas.style.cssText;
     parent.replaceChild(newCanvas, canvas);
     deps.setCanvas(newCanvas);
     deps.setIsFocused(
