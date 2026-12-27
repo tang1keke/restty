@@ -58,6 +58,7 @@ import type {
   ResttyFontHintTarget,
   ResttyFontInput,
   ResttyResolvedFontSource,
+  ResttyTerminalOpacity,
 } from "./core/models";
 import type {
   ResttyRuntimeCallbacks,
