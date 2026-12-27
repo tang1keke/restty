@@ -20,7 +20,8 @@ export function encodeKeyEvent(
   modifyOtherKeys = false,
 ): string {
   if (!event) return "";
-  if (event.isComposing) return "";
+  // keyCode 229 marks a key the input method took. It passed any other key on.
+  if (event.isComposing && event.keyCode === 229) return "";
   if (kittyFlags !== 0) {
     return encodeKittyKeyEvent(event, kittyFlags);
   }

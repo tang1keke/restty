@@ -10,11 +10,13 @@ const KITTY_FLAG_REPORT_ALL = 1 << 3;
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+const originalRaf = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
 
 afterEach(() => {
   for (const [name, descriptor] of [
     ["window", originalWindow],
     ["document", originalDocument],
+    ["requestAnimationFrame", originalRaf],
   ] as const) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else Reflect.deleteProperty(globalThis, name);
@@ -43,6 +45,10 @@ function createHarness(options: HarnessOptions = {}) {
   const fakeDocument = { activeElement: (ime ? imeInput : canvas) as unknown };
   Object.defineProperty(globalThis, "window", { configurable: true, value: fakeWindow });
   Object.defineProperty(globalThis, "document", { configurable: true, value: fakeDocument });
+  Object.defineProperty(globalThis, "requestAnimationFrame", {
+    configurable: true,
+    value: () => 0,
+  });
 
   const sent: string[] = [];
   let copies = 0;
@@ -93,7 +99,9 @@ function createHarness(options: HarnessOptions = {}) {
     cleanupCanvasFns: [],
     getWasmReady: () => true,
     getWasmHandle: () => 1,
-    setPreedit: () => {},
+    setPreedit: (text) => {
+      imeState.preedit = text;
+    },
     syncImeSelection: () => {},
   });
 
@@ -111,6 +119,7 @@ function createHarness(options: HarnessOptions = {}) {
       ...rest,
     });
     Object.defineProperty(event, "target", { value: fakeDocument.activeElement });
+    if (fakeDocument.activeElement === imeInput) imeInput.dispatchEvent(event);
     (options.keyboardTarget ?? fakeWindow).dispatchEvent(event);
     return event;
   };
@@ -124,9 +133,13 @@ function createHarness(options: HarnessOptions = {}) {
     }
   };
 
+  const composition = (type: "start" | "update" | "end", data: string) =>
+    imeInput.dispatchEvent(Object.assign(new Event(`composition${type}`), { data }));
+
   return {
     sent,
     input,
+    composition,
     copies: () => copies,
     focusCanvas: () => {
       fakeDocument.activeElement = canvas;
@@ -354,8 +367,49 @@ test("a key released after focus left the terminal sends no release", () => {
 
 test("a composing key on the canvas is not sent as text", () => {
   const harness = createHarness({ isMac: true, ime: false });
-  const event = harness.keydown({ ...OPTION_B, isComposing: true });
+  const event = harness.keydown({ ...OPTION_B, isComposing: true, keyCode: 229 });
   expect(event.defaultPrevented).toBe(false);
+  expect(harness.sent).toEqual([]);
+});
+
+test.each([
+  [{ key: "Enter", code: "Enter" }, "\r"],
+  [{ key: "ArrowLeft", code: "ArrowLeft" }, "\x1b[D"],
+  [{ key: "c", code: "KeyC", ctrlKey: true }, "\x03"],
+])("a key the input method passes on commits the text once and is sent: %o", (init, expected) => {
+  const harness = createHarness();
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  const event = harness.keydown({ ...init, isComposing: true, keyCode: 13 });
+  expect(event.defaultPrevented).toBe(true);
+  expect(harness.sent).toEqual(["한", expected]);
+
+  // The input method's own commit of the same text.
+  harness.input("insertText", "한");
+  harness.composition("end", "한");
+  expect(harness.sent).toEqual(["한", expected]);
+
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  harness.composition("end", "한");
+  expect(harness.sent).toEqual(["한", expected, "한"]);
+});
+
+test("a character passed on during a composition follows the committed text", () => {
+  const harness = createHarness();
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  harness.press({ key: " ", code: "Space", isComposing: true, keyCode: 32 });
+  expect(harness.sent).toEqual(["한", " "]);
+});
+
+test("keys that belong to the composition leave it open", () => {
+  const harness = createHarness();
+  harness.composition("start", "");
+  harness.composition("update", "한");
+  harness.keydown({ key: "Shift", code: "ShiftLeft", isComposing: true, keyCode: 16 });
+  harness.keydown({ key: "Backspace", code: "Backspace", isComposing: true, keyCode: 229 });
+  harness.keydown({ key: "Enter", code: "Enter", isComposing: true, keyCode: 229 });
   expect(harness.sent).toEqual([]);
 });
 

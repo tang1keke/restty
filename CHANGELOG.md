@@ -38,6 +38,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Extend cell backgrounds in the last column and row to the canvas edge, and size the canvas to the nearest physical pixel.
 - Keep the canvas's inline style when it is replaced to switch renderers.
 - Draw a bold face named after the primary font (`<name> bold`) at the primary font's scale instead of adjusting it as a fallback.
+- Commit the IME text and send the key when the input method passes on Enter, an arrow or a Ctrl chord during a composition, instead of dropping the key.
 
 ### Internal
 

@@ -91,7 +91,9 @@ export function attachRuntimeControllerKeyboardEvents(
       return true;
     }
     if (target === options.imeInput) {
-      if (options.interaction.imeState.composing || event.isComposing) return true;
+      if (options.interaction.imeState.composing || (event.isComposing && event.keyCode === 229)) {
+        return true;
+      }
       if (
         !event.ctrlKey &&
         !event.metaKey &&
