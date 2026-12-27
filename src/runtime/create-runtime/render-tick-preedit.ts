@@ -62,7 +62,7 @@ export function layoutPreedit(
   for (const char of heldText + text) {
     const cp = char.codePointAt(0) ?? 0;
     const last = cells[cells.length - 1];
-    if (last && shouldMergeTrailingClusterCodepoint(cp)) {
+    if (last && (last.text.endsWith("\u200d") || shouldMergeTrailingClusterCodepoint(cp))) {
       last.text += char;
     } else {
       const span = isWideCodepoint(cp) ? 2 : 1;
