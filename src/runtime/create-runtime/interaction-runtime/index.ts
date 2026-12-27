@@ -350,6 +350,7 @@ export function createRuntimeInteraction(
         getWasmHandle,
         setPreedit,
         syncImeSelection,
+        markNeedsRender,
       });
     }
   };

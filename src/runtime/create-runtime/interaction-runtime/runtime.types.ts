@@ -11,7 +11,7 @@ import type {
 
 export type BindCanvasEventsOptions = {
   inputHandler: InputHandler;
-  sendKeyInput: (text: string) => void;
+  sendKeyInput: (text: string) => boolean;
   sendPasteText: (text: string) => void;
   sendPastePayloadFromDataTransfer: (dataTransfer: DataTransfer | null | undefined) => boolean;
   getLastKeydownSeq: () => string;

@@ -89,6 +89,7 @@ test("bindImeEvents dedupes beforeinput erase against kitty keydown sequence", (
       inputHandler: createInputHandlerStub(),
       sendKeyInput: (text) => {
         sent.push(text);
+        return true;
       },
       sendPasteText: () => {},
       sendPastePayloadFromDataTransfer: () => false,
@@ -109,6 +110,7 @@ test("bindImeEvents dedupes beforeinput erase against kitty keydown sequence", (
     getWasmHandle: () => 1,
     setPreedit: () => {},
     syncImeSelection: () => {},
+    markNeedsRender: () => {},
   });
 
   imeInput.emit(
@@ -136,6 +138,7 @@ test("bindImeEvents forwards beforeinput erase when keydown dedupe window has el
       inputHandler: createInputHandlerStub(),
       sendKeyInput: (text) => {
         sent.push(text);
+        return true;
       },
       sendPasteText: () => {},
       sendPastePayloadFromDataTransfer: () => false,
@@ -156,6 +159,7 @@ test("bindImeEvents forwards beforeinput erase when keydown dedupe window has el
     getWasmHandle: () => 1,
     setPreedit: () => {},
     syncImeSelection: () => {},
+    markNeedsRender: () => {},
   });
 
   imeInput.emit(
@@ -181,6 +185,7 @@ test("bindImeEvents falls back to imeInput value on compositionend", () => {
       inputHandler: createInputHandlerStub(),
       sendKeyInput: (text) => {
         sent.push(text);
+        return true;
       },
       sendPasteText: () => {},
       sendPastePayloadFromDataTransfer: () => false,
@@ -201,6 +206,7 @@ test("bindImeEvents falls back to imeInput value on compositionend", () => {
     getWasmHandle: () => 1,
     setPreedit: () => {},
     syncImeSelection: () => {},
+    markNeedsRender: () => {},
   });
 
   imeInput.emit(
@@ -225,6 +231,7 @@ test("bindImeEvents does not suppress follow-up input when compositionend fires 
       inputHandler: createInputHandlerStub(),
       sendKeyInput: (text) => {
         sent.push(text);
+        return true;
       },
       sendPasteText: () => {},
       sendPastePayloadFromDataTransfer: () => false,
@@ -245,6 +252,7 @@ test("bindImeEvents does not suppress follow-up input when compositionend fires 
     getWasmHandle: () => (wasmReady ? 1 : 0),
     setPreedit: () => {},
     syncImeSelection: () => {},
+    markNeedsRender: () => {},
   });
 
   imeInput.emit(
@@ -311,4 +319,76 @@ test("compositionend with empty data sends the input value through the real bind
 
   expect(sent).toEqual(["に"]);
   expect(imeInput.value).toBe("");
+});
+
+function createHoldHarness(send: (text: string) => boolean) {
+  const imeInput = new FakeTextArea();
+  const imeState = {
+    composing: false,
+    preedit: "",
+    selectionStart: 0,
+    selectionEnd: 0,
+    held: null as { text: string; until: number } | null,
+  };
+  const cleanupCanvasFns: Array<() => void> = [];
+  let redraws = 0;
+  bindImeEvents({
+    bindOptions: {
+      inputHandler: createInputHandlerStub(),
+      sendKeyInput: send,
+      sendPasteText: () => {},
+      sendPastePayloadFromDataTransfer: () => false,
+      getLastKeydownSeq: () => "",
+      getLastKeydownSeqAt: () => 0,
+      keydownBeforeinputDedupeMs: 80,
+      openLink: () => {},
+    },
+    imeInput: imeInput as unknown as HTMLTextAreaElement,
+    imeState,
+    imeCommitHoldMs: 40,
+    cleanupCanvasFns,
+    getWasmReady: () => true,
+    getWasmHandle: () => 1,
+    setPreedit: () => {},
+    syncImeSelection: () => {},
+    markNeedsRender: () => {
+      redraws += 1;
+    },
+  });
+  return {
+    imeState,
+    redraws: () => redraws,
+    commit: (data: string) => {
+      imeState.composing = true;
+      imeInput.emit("compositionend", { data } as CompositionEvent);
+    },
+    cleanup: () => {
+      for (const cleanup of cleanupCanvasFns) cleanup();
+    },
+  };
+}
+
+test("held text is redrawn away when its time is up, counted from the last commit", async () => {
+  const harness = createHoldHarness(() => true);
+  harness.commit("한");
+  await Bun.sleep(25);
+  harness.commit("글");
+  await Bun.sleep(25);
+  expect(harness.imeState.held?.text).toBe("한글");
+  expect(harness.redraws()).toBe(0);
+  await Bun.sleep(40);
+  expect(harness.imeState.held).toBeNull();
+  expect(harness.redraws()).toBe(1);
+
+  harness.commit("한");
+  harness.cleanup();
+  await Bun.sleep(60);
+  expect(harness.imeState.held).toBeNull();
+  expect(harness.redraws()).toBe(1);
+});
+
+test("text that did not go to the PTY is not held", () => {
+  const harness = createHoldHarness(() => false);
+  harness.commit("한");
+  expect(harness.imeState.held).toBeNull();
 });

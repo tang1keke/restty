@@ -12,6 +12,7 @@ export type BindImeEventsOptions = {
   getWasmHandle: () => number;
   setPreedit: (text: string, updateInput?: boolean) => void;
   syncImeSelection: () => void;
+  markNeedsRender: () => void;
 };
 
 // Keys that end a composition when the input method passes them on instead of using them.
@@ -41,6 +42,7 @@ export function bindImeEvents(options: BindImeEventsOptions) {
     getWasmHandle,
     setPreedit,
     syncImeSelection,
+    markNeedsRender,
   } = options;
 
   const {
@@ -72,17 +74,33 @@ export function bindImeEvents(options: BindImeEventsOptions) {
     return lastNormalizedKeydownSeq;
   };
 
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  const dropHeld = () => {
+    if (!imeState.held) return;
+    imeState.held = null;
+    markNeedsRender();
+  };
+
   const commitText = (text: string) => {
     imeState.composing = false;
     setPreedit("", true);
     imeState.selectionStart = 0;
     imeState.selectionEnd = 0;
     if (!text || !getWasmReady() || !getWasmHandle()) return false;
-    if (imeCommitHoldMs > 0) {
-      const now = performance.now();
-      imeState.held = { text: heldCommit(imeState, now) + text, until: now + imeCommitHoldMs };
+    if (imeCommitHoldMs <= 0) {
+      sendKeyInput(text);
+      return true;
     }
-    sendKeyInput(text);
+    // Hold it first, because a local PTY can answer before sendKeyInput returns.
+    const previous = imeState.held;
+    const now = performance.now();
+    imeState.held = { text: heldCommit(imeState, now) + text, until: now + imeCommitHoldMs };
+    if (sendKeyInput(text)) {
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(dropHeld, imeCommitHoldMs);
+    } else {
+      imeState.held = previous;
+    }
     return true;
   };
 
@@ -208,6 +226,8 @@ export function bindImeEvents(options: BindImeEventsOptions) {
   imeInput.addEventListener("paste", onPaste);
 
   cleanupCanvasFns.push(() => {
+    clearTimeout(holdTimer);
+    imeState.held = null;
     imeInput.removeEventListener("keydown", onKeyDown);
     imeInput.removeEventListener("compositionstart", onCompositionStart);
     imeInput.removeEventListener("compositionupdate", onCompositionUpdate);
