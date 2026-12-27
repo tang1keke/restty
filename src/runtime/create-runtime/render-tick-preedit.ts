@@ -123,6 +123,18 @@ export function resolvePreedit(
   return { row: anchor.row, cells, start: cells[0].col, end, caretCol };
 }
 
+/** Whether a step between two columns goes under the preedit or leaves it. */
+export function crossesPreeditEdge(
+  preedit: PreeditLayout | null,
+  row: number,
+  from: number,
+  to: number,
+): boolean {
+  if (!preedit || preedit.row !== row) return false;
+  const covered = (col: number) => col >= preedit.start && col < preedit.end;
+  return covered(from) !== covered(to);
+}
+
 /** Draw the text an input method is composing over the cells it covers. */
 export function drawPreedit(params: DrawPreeditParams): void {
   const { deps, cellW, cellH, yPad, glyphQueueByFont, bgData, underlineData } = params;

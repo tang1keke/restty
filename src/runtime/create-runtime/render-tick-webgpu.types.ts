@@ -413,6 +413,7 @@ export type CollectWebGPUCellPassParams = {
   underlineThicknessPx: number;
   cursorBlock: boolean;
   cursorCell: CursorCell | null;
+  preedit: PreeditLayout | null;
   blinkVisible: boolean;
   defaultBg: Color;
 };

@@ -201,6 +201,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState): boolean {
     underlineThicknessPx,
     cursorBlock: cursorStyle === 0 && !!cursorCell,
     cursorCell,
+    preedit,
     blinkVisible,
     defaultBg,
   });

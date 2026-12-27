@@ -6,6 +6,7 @@ import {
 } from "./highlight-terminal-color-utils";
 import { searchHighlightForColumn } from "./search-highlight-utils";
 
+import { crossesPreeditEdge } from "./render-tick-preedit";
 import { resolveLigatureRun, resolveRenderableLigatureRun } from "./ligature-runs";
 
 export function populateWebGLSceneData(ctx: WebGLTickContext) {
@@ -26,6 +27,7 @@ export function populateWebGLSceneData(ctx: WebGLTickContext) {
     blinkVisible,
     cursorStyle,
     cursorCell,
+    preedit,
     cellW,
     cellH,
     primaryScale,
@@ -345,6 +347,7 @@ export function populateWebGLSceneData(ctx: WebGLTickContext) {
             ulStyle,
             cursorBlock,
             cursorCell,
+            preedit,
             readCellCluster,
           })
         : null;
@@ -391,7 +394,7 @@ export function populateWebGLSceneData(ctx: WebGLTickContext) {
           // Match Ghostty's symbol constraint width rule:
           // allow 2-cell span only when followed by whitespace and not in a symbol run.
           constraintWidth = 1;
-          if (col < cols - 1) {
+          if (col < cols - 1 && !crossesPreeditEdge(preedit, row, col, col + 1)) {
             if (col > 0) {
               const prevCp = codepoints[idx - 1];
               if (

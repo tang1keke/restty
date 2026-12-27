@@ -9,6 +9,7 @@ import {
   resolveFallbackScaleAdjustment,
   resolveFallbackTextScale,
 } from "../fonts/fallback-layout";
+import { crossesPreeditEdge } from "./render-tick-preedit";
 import { resolveLigatureRun, resolveRenderableLigatureRun } from "./ligature-runs";
 import type { CollectWebGPUCellPassParams, GlyphQueueItem } from "./render-tick-webgpu.types";
 import {
@@ -32,6 +33,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     underlineThicknessPx,
     cursorBlock,
     cursorCell,
+    preedit,
     blinkVisible,
     defaultBg,
   } = params;
@@ -521,6 +523,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
             ulStyle,
             cursorBlock,
             cursorCell,
+            preedit,
             readCellCluster,
           })
         : null;
@@ -567,7 +570,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
           // Match Ghostty's symbol constraint width rule:
           // allow 2-cell span only when followed by whitespace and not in a symbol run.
           constraintWidth = 1;
-          if (col < cols - 1) {
+          if (col < cols - 1 && !crossesPreeditEdge(preedit, row, col, col + 1)) {
             if (col > 0) {
               const prevCp = codepoints[idx - 1];
               if (
