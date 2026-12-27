@@ -42,8 +42,9 @@ export type ResttyRuntimeServicesConfig = {
   beforeInput?: (payload: ResttyRuntimeInputPayload) => string | null | void;
   /**
    * Optional hook to transform or suppress PTY output before it is
-   * written to the terminal core. The core answers queries such as a
-   * cursor position request, so a query in suppressed output gets no reply.
+   * written to the terminal core. Some queries, such as device attributes and
+   * window size, are answered before the hook. One that reaches it, such as a
+   * cursor position request, gets no reply when its output is suppressed.
    */
   beforeRenderOutput?: (payload: ResttyRuntimeInputPayload) => string | null | void;
 };

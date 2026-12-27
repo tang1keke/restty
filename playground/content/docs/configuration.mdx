@@ -232,7 +232,7 @@ Hook return behavior:
 | Return value | Effect |
 | --- | --- |
 | `string` | Replace the payload text. |
-| `null` | Drop the payload. Queries in dropped output, such as a cursor position request, get no reply. |
+| `null` | Drop the payload. For `beforeRenderOutput`, a query that reaches the hook, such as a cursor position request, then gets no reply. Queries answered before the hook, such as device attributes, are not affected. |
 | `void` | Pass the original text through. |
 
 ## Runtime updates
