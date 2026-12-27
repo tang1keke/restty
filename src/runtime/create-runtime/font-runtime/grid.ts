@@ -33,7 +33,10 @@ export function createFontRuntimeGridHelpers(options: CreateFontRuntimeGridHelpe
         ? primary.font.advanceWidth(glyphId)
         : shapeClusterWithFont(primary, "M").advance;
     const cellW = isProportionalFace(primary)
-      ? Math.max(1, Math.ceil(proportionalCellAdvance(primary.font) * scale - 1e-6))
+      ? Math.max(
+          1,
+          Math.ceil((proportionalCellAdvance(primary.font) || advanceUnits) * scale - 1e-6),
+        )
       : Math.max(1, Math.round(advanceUnits * scale));
     const lineHeight = fontHeightUnits(primary.font) * scale;
     const cellH = Math.max(1, Math.round(lineHeight));
