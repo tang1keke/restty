@@ -244,6 +244,7 @@ async function createSyncHarness() {
       backend: "webgpu",
       preferredRenderer: "webgpu",
       rafId: 0,
+      loopId: 0,
       nextBlinkTime: Number.POSITIVE_INFINITY,
     },
     readState: () => shared,
@@ -255,8 +256,10 @@ async function createSyncHarness() {
     isSynchronizedOutput: () => inputHandler.isSynchronizedOutput(),
     tickWebGPU: () => {
       presented += 1;
+      return true;
     },
-    tickWebGL: () => {},
+    tickWebGL: () => false,
+    getCanvas: () => ({}) as HTMLCanvasElement,
   });
   runtime.connectPty("ws://example.test/pty");
 

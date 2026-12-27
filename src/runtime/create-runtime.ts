@@ -960,7 +960,6 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     get opacity() {
       return opacity;
     },
-    onFrame: callbacks?.onFrame,
     reportTermSize,
     resolveCursorPosition,
     reportCursor,
@@ -1202,6 +1201,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
       BACKGROUND_RENDER_FPS,
       tickWebGPU,
       tickWebGL,
+      onFrame: callbacks?.onFrame,
     },
     lifecycle: {
       cleanupFns,

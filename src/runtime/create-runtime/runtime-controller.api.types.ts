@@ -91,8 +91,9 @@ export type RuntimeControllerRenderDeps = {
   CURSOR_BLINK_MS: number;
   RESIZE_ACTIVE_MS: number;
   BACKGROUND_RENDER_FPS: number;
-  tickWebGPU: (state: WebGPUState) => void;
-  tickWebGL: (state: WebGLState) => void;
+  tickWebGPU: (state: WebGPUState) => boolean;
+  tickWebGL: (state: WebGLState) => boolean;
+  onFrame?: (canvas: HTMLCanvasElement) => void;
 };
 
 export type RuntimeControllerLifecycleDeps = {

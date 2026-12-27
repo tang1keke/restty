@@ -7,7 +7,8 @@ import { drawWebGPUFrame } from "./render-tick-webgpu-draw-pass";
 import { augmentWebGPUFrameWithOverlaysAndAtlas } from "./render-tick-webgpu-overlays-atlas";
 import type { RuntimeTickDeps } from "./render-tick-webgpu.types";
 
-export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
+/** Draw one frame. Returns false when there was nothing to draw. */
+export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState): boolean {
   const {
     isShaderStagesDirty,
     rebuildWebGPUShaderStages,
@@ -56,7 +57,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     // During live resize, render state can be momentarily unavailable.
     // Keep the last presented frame instead of flashing a cleared frame.
     if (deps.lastRenderState) {
-      return;
+      return false;
     }
     const { useLinearBlending } = resolveBlendFlags(alphaBlending, "webgpu", state);
     const clearColor = resolveClearColor(
@@ -77,7 +78,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     });
     pass.end();
     device.queue.submit([encoder.finish()]);
-    return;
+    return false;
   }
 
   deps.lastRenderState = render;
@@ -100,7 +101,7 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     cursor,
   } = render;
 
-  if (!codepoints || !fgBytes) return;
+  if (!codepoints || !fgBytes) return false;
 
   const { useLinearBlending, useLinearCorrection } = resolveBlendFlags(
     alphaBlending,
@@ -245,5 +246,5 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     stageTargets,
     compiledWebGPUStages,
   });
-  deps.onFrame?.(canvas);
+  return true;
 }

@@ -181,6 +181,11 @@ export function createRuntimeControllerLifecycle(
     }
   }
 
+  function stopLoop() {
+    cancelAnimationFrame(internalState.rafId);
+    internalState.loopId += 1;
+  }
+
   async function init() {
     if (lifecycleState === "destroyed") return;
     lifecycleEpoch += 1;
@@ -188,7 +193,7 @@ export function createRuntimeControllerLifecycle(
     setLifecycleState("initializing");
 
     try {
-      cancelAnimationFrame(internalState.rafId);
+      stopLoop();
       updateSize();
 
       await ensureFont();
@@ -280,7 +285,7 @@ export function createRuntimeControllerLifecycle(
     if (lifecycleState === "destroyed") return;
     lifecycleEpoch += 1;
     setLifecycleState("destroyed");
-    cancelAnimationFrame(internalState.rafId);
+    stopLoop();
     internalState.backend = "none";
     lifecycleThemeSizeRuntime.cancelScheduledSizeUpdate();
     ptyInputRuntime.cancelSyncOutputReset();

@@ -284,7 +284,6 @@ export type SharedTickDeps = {
   defaultBg: Color;
   /** Opacity of a translucent canvas, or null for an opaque one. */
   opacity: ResttyTerminalOpacity | null;
-  onFrame?: (canvas: HTMLCanvasElement) => void;
   decodePackedRGBA: (packed: number) => Color;
   cursorFallback: Color;
   scrollbarState: { lastTotal: number; lastOffset: number; lastLen: number };

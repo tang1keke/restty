@@ -21,6 +21,7 @@ export function createRuntimeController(options: RuntimeControllerOptions): Runt
     backend: "none",
     preferredRenderer: render.initialPreferredRenderer,
     rafId: 0,
+    loopId: 0,
     nextBlinkTime: performance.now() + render.CURSOR_BLINK_MS,
   };
   const maxScrollbackBytes = resolveMaxScrollbackBytes(lifecycleDeps);
@@ -35,6 +36,8 @@ export function createRuntimeController(options: RuntimeControllerOptions): Runt
     isSynchronizedOutput: () => runtime.inputHandler.isSynchronizedOutput?.() ?? false,
     tickWebGPU: render.tickWebGPU,
     tickWebGL: render.tickWebGL,
+    onFrame: render.onFrame,
+    getCanvas: state.getCanvas,
   });
   const { sendInput, clearScreen } = createRuntimeControllerInput({
     ptyTransport: runtime.ptyTransport,
