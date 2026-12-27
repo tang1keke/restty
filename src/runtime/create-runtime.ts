@@ -494,6 +494,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
 
   inputHandler = createInputHandler({
     getCursorPosition: resolveCursorForCpr,
+    coreAnswersCursorPosition: true,
     sendReply: (data) => {
       ptyTransport.sendInput(data);
     },

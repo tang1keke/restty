@@ -30,6 +30,7 @@ export function createInputHandler(options: InputHandlerOptions = {}): InputHand
     onWindowOp: options.onWindowOp,
     getWindowMetrics: options.getWindowMetrics,
     onDesktopNotification: options.onDesktopNotification,
+    coreAnswersCursorPosition: options.coreAnswersCursorPosition,
   });
 
   return {

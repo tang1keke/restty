@@ -92,12 +92,13 @@ export function handleWindowOpSequence(seq: string, handlers: WindowOpHandlers):
 
 export type CoreCsiHandlers = {
   sendReply: (data: string) => void;
-  getCursorPosition: () => CursorPosition;
+  /** Absent when the terminal core answers cursor position reports. */
+  getCursorPosition?: () => CursorPosition;
 };
 
 /** Handle core CSI queries intercepted by OutputFilter. */
 export function handleCoreCsiSequence(seq: string, handlers: CoreCsiHandlers): boolean {
-  if (seq === "\x1b[6n") {
+  if (seq === "\x1b[6n" && handlers.getCursorPosition) {
     const { row, col } = handlers.getCursorPosition();
     handlers.sendReply(`\x1b[${row};${col}R`);
     return true;

@@ -91,6 +91,10 @@ export type InputHandlerOptions = {
    */
   getCursorPosition?: () => CursorPosition;
   /**
+   * Leave cursor position reports to the terminal core that receives the output.
+   */
+  coreAnswersCursorPosition?: boolean;
+  /**
    * Sink for output replies (CPR/DA/mouse).
    */
   sendReply?: (data: string) => void;
