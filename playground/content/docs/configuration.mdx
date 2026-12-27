@@ -232,7 +232,7 @@ Hook return behavior:
 | Return value | Effect |
 | --- | --- |
 | `string` | Replace the payload text. |
-| `null` | Drop the payload. |
+| `null` | Drop the payload. Queries in dropped output, such as a cursor position request, get no reply. |
 | `void` | Pass the original text through. |
 
 ## Runtime updates

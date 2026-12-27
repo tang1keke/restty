@@ -42,7 +42,8 @@ export type ResttyRuntimeServicesConfig = {
   beforeInput?: (payload: ResttyRuntimeInputPayload) => string | null | void;
   /**
    * Optional hook to transform or suppress PTY output before it is
-   * queued for rendering.
+   * written to the terminal core. The core answers queries such as a
+   * cursor position request, so a query in suppressed output gets no reply.
    */
   beforeRenderOutput?: (payload: ResttyRuntimeInputPayload) => string | null | void;
 };
@@ -81,7 +82,7 @@ export type ResttyTerminalConfig = {
   alphaBlending?: "native" | "linear" | "linear-corrected";
   /**
    * Render to a translucent canvas with this opacity, composited by the page.
-   * Omit for an opaque canvas. Blending is then done in sRGB on WebGPU.
+   * Omit for an opaque canvas. With an opacity, WebGPU blends in sRGB.
    */
   opacity?: ResttyTerminalOpacity;
   /** Ordered terminal fonts. Omit to use the built-in local-first fallback chain. */
