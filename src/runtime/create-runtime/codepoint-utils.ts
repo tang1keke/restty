@@ -24,6 +24,11 @@ export function isWideCodepoint(cp: number): boolean {
   return cp >= 0x20000 && cp <= 0x3fffd;
 }
 
+/** Half of a flag. Two of them make one flag in two cells. */
+export function isRegionalIndicator(cp: number): boolean {
+  return cp >= 0x1f1e6 && cp <= 0x1f1ff;
+}
+
 export function isVariationSelectorCodepoint(cp: number): boolean {
   if (cp >= 0xfe00 && cp <= 0xfe0f) return true;
   if (cp >= 0xe0100 && cp <= 0xe01ef) return true;

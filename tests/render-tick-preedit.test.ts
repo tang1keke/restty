@@ -24,6 +24,12 @@ test("preedit characters take the cells the committed text will take", () => {
     ["👩\u200d💻", 0, 2],
     ["a", 2, 1],
   ]);
+  expect(place("🇰🇷🇯🇵🇺a", 0, 80)).toEqual([
+    ["🇰🇷", 0, 2],
+    ["🇯🇵", 2, 2],
+    ["🇺", 4, 2],
+    ["a", 6, 1],
+  ]);
 });
 
 test("preedit text stays inside the row", () => {

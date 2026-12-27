@@ -1,4 +1,8 @@
-import { isWideCodepoint, shouldMergeTrailingClusterCodepoint } from "./codepoint-utils";
+import {
+  isRegionalIndicator,
+  isWideCodepoint,
+  shouldMergeTrailingClusterCodepoint,
+} from "./codepoint-utils";
 import type { GlyphQueueItem, RuntimeTickDeps, SharedTickDeps } from "./render-tick-webgpu.types";
 
 export type PreeditCell = {
@@ -74,10 +78,16 @@ export function layoutPreedit(
   for (const char of heldText + text) {
     const cp = char.codePointAt(0) ?? 0;
     const last = cells[cells.length - 1];
-    if (last && (last.text.endsWith("\u200d") || shouldMergeTrailingClusterCodepoint(cp))) {
+    const flagHalf = isRegionalIndicator(cp);
+    const endsFlag =
+      flagHalf && last?.text.length === 2 && isRegionalIndicator(last.text.codePointAt(0) ?? 0);
+    if (
+      last &&
+      (endsFlag || last.text.endsWith("\u200d") || shouldMergeTrailingClusterCodepoint(cp))
+    ) {
       last.text += char;
     } else {
-      const span = isWideCodepoint(cp) ? 2 : 1;
+      const span = flagHalf || isWideCodepoint(cp) ? 2 : 1;
       const active = offset >= selectionStart && offset < selectionEnd;
       cells.push({ text: char, col: width, span, active, held: offset < 0, offset });
       width += span;

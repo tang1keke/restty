@@ -1,4 +1,4 @@
-import { isPrimaryBoldFace } from "./codepoint-utils";
+import { isPrimaryBoldFace, isRegionalIndicator } from "./codepoint-utils";
 import { pushCellBackground } from "./render-tick-cell-background";
 import type { Color } from "../../renderer";
 import { fallbackEmScale } from "../../fonts";
@@ -254,7 +254,6 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
   const mergedEmojiSkip = new Uint8Array(codepoints.length);
   const searchMatches = getSearchViewportMatches();
   let searchMatchIndex = 0;
-  const isRegionalIndicator = (value: number) => value >= 0x1f1e6 && value <= 0x1f1ff;
   const readCellCluster = (
     cellIndex: number,
   ): { cp: number; text: string; span: number } | null => {

@@ -1,3 +1,4 @@
+import { isRegionalIndicator } from "./codepoint-utils";
 import { pushCellBackground } from "./render-tick-cell-background";
 import type { WebGLTickContext } from "./render-tick-webgl.types";
 import {
@@ -101,7 +102,6 @@ export function populateWebGLSceneData(ctx: WebGLTickContext) {
     shapeClusterWithFont,
   } = deps;
 
-  const isRegionalIndicator = (value: number) => value >= 0x1f1e6 && value <= 0x1f1ff;
   const searchMatches = getSearchViewportMatches();
   let searchMatchIndex = 0;
 
