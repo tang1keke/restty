@@ -1,3 +1,4 @@
+import { pushCellBackground } from "./render-tick-cell-background";
 import type { WebGLTickContext } from "./render-tick-webgl.types";
 import {
   resolveHighlightBackgroundColor,
@@ -222,7 +223,9 @@ export function populateWebGLSceneData(ctx: WebGLTickContext) {
               1,
             ]
           : bg;
-      if ((bgBytes || inverse) && bg[3] > 0) pushRect(bgData, x, rowY, cellW, cellH, bg);
+      if ((bgBytes || inverse) && bg[3] > 0) {
+        pushCellBackground(deps, bgData, row, col, ctx, bg);
+      }
 
       const linkId = linkIds ? (linkIds[idx] ?? 0) : 0;
       const linkHovered = linkId && linkId === linkState.hoverId;

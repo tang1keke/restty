@@ -1,3 +1,4 @@
+import { pushCellBackground } from "./render-tick-cell-background";
 import type { Color } from "../../renderer";
 import { fallbackEmScale } from "../../fonts";
 import type { GlyphConstraintMeta } from "../fonts/atlas-builder";
@@ -273,6 +274,7 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
     return { cp, text, span: flag === 1 ? 2 : 1 };
   };
 
+  const bgGrid = { rows, cols, cellW, cellH };
   for (let row = 0; row < rows; row += 1) {
     const rowY = row * cellH;
     const baseY = rowY + yPad + baselineOffset;
@@ -392,7 +394,9 @@ export function collectWebGPUCellPass(params: CollectWebGPUCellPassParams) {
               1,
             ]
           : bg;
-      if ((bgBytes || inverse) && bg[3] > 0) pushRect(bgData, x, rowY, cellW, cellH, bg);
+      if ((bgBytes || inverse) && bg[3] > 0) {
+        pushCellBackground(deps, bgData, row, col, bgGrid, bg);
+      }
 
       const linkId = linkIds ? (linkIds[idx] ?? 0) : 0;
       const linkHovered = linkId && linkId === linkState.hoverId;

@@ -27,6 +27,7 @@ This project follows SemVer. While restty is pre-1.0, breaking public API change
 - Send Ctrl+Shift+letter as `CSI u` with its modifiers instead of the bare control character, matching Ghostty. Ctrl+Shift+Z no longer suspends the program.
 - Answer cursor position reports from the terminal core, so the column is right after wide characters and wrapped lines.
 - Draw IME preedit text on the grid, one character at a time, with the font and cell width it will have once committed. It hides the cells beneath and stays inside the row.
+- Extend cell backgrounds in the last column and row to the canvas edge, and size the canvas to the nearest physical pixel.
 
 ### Internal
 

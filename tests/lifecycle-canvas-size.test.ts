@@ -42,3 +42,28 @@ test("hidden canvas defers a forced grid refresh until the first usable measurem
     else Reflect.deleteProperty(globalThis, "window");
   }
 });
+
+test("a fractional device pixel ratio keeps every physical pixel of the canvas", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { devicePixelRatio: 1.1 } });
+  try {
+    // Browsers lay out in 1/64 px, so 999 x 501 physical pixels measure slightly less.
+    const rect = { width: 908.171875, height: 455.453125 };
+    const canvas = { width: 0, height: 0, getBoundingClientRect: () => rect };
+    const { updateSize } = createLifecycleCanvasHandlers({
+      getCanvas: () => canvas,
+      getCurrentDpr: () => 1.1,
+      setCurrentDpr() {},
+      resizeState: {},
+      computeCellMetrics: () => null,
+      updateGrid() {},
+      markNeedsRender() {},
+      resetLastRenderTime() {},
+    } as never);
+    updateSize();
+    expect([canvas.width, canvas.height]).toEqual([999, 501]);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "window", saved);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});

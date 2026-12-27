@@ -390,7 +390,7 @@ export type EmitWebGPUQueuedGlyphsParams = {
 };
 
 export type CollectWebGPUCellPassParams = {
-  deps: SharedTickDeps;
+  deps: SharedTickDeps & { canvas: HTMLCanvasElement };
   render: WebGPURenderInput;
   cellW: number;
   cellH: number;

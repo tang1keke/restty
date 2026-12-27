@@ -89,8 +89,8 @@ export function createLifecycleCanvasHandlers(deps: LifecycleThemeSizeDeps) {
       pendingRefresh ||= force;
       return;
     }
-    const nextWidth = Math.max(1, Math.floor(rect.width * dpr));
-    const nextHeight = Math.max(1, Math.floor(rect.height * dpr));
+    const nextWidth = Math.max(1, Math.round(rect.width * dpr));
+    const nextHeight = Math.max(1, Math.round(rect.height * dpr));
     const sizeChanged =
       nextWidth !== canvas.width || nextHeight !== canvas.height || dpr !== deps.getCurrentDpr();
     if (!sizeChanged && !force && !pendingRefresh) return;
