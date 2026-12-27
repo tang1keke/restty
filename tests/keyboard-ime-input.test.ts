@@ -52,6 +52,7 @@ function createHarness(options: HarnessOptions = {}) {
 
   const sent: string[] = [];
   let copies = 0;
+  let pastes = 0;
   const sendKeyInput = (text: string) => {
     sent.push(text);
   };
@@ -79,6 +80,10 @@ function createHarness(options: HarnessOptions = {}) {
     getCanvas: () => canvas,
     copySelectionToClipboard: async () => {
       copies += 1;
+      return true;
+    },
+    pasteFromClipboard: async () => {
+      pastes += 1;
       return true;
     },
     KITTY_FLAG_REPORT_EVENTS,
@@ -141,6 +146,7 @@ function createHarness(options: HarnessOptions = {}) {
     input,
     composition,
     copies: () => copies,
+    pastes: () => pastes,
     focusCanvas: () => {
       fakeDocument.activeElement = canvas;
     },
@@ -469,6 +475,22 @@ test("ctrl-shift clipboard shortcuts leave Ctrl+C and Ctrl+V to the program", ()
     expect(harness.keydown(init).defaultPrevented).toBe(false);
   }
   expect(harness.sent).toEqual(["\x03", "\x16"]);
+});
+
+test.each([true, false])("ctrl-shift paste reads the clipboard only without an input (input: %p)", (ime) => {
+  const harness = createHarness({ clipboardShortcuts: "ctrl-shift", ime });
+  for (const init of [
+    { key: "V", code: "KeyV", ctrlKey: true, shiftKey: true },
+    { key: "Insert", code: "Insert", shiftKey: true },
+  ]) {
+    // With an input the browser pastes into it.
+    expect(harness.keydown(init).defaultPrevented).toBe(!ime);
+  }
+  expect(harness.pastes()).toBe(ime ? 0 : 2);
+  expect(harness.sent).toEqual([]);
+
+  harness.keydown({ key: "v", code: "KeyV", ctrlKey: true });
+  expect(harness.sent).toEqual(["\x16"]);
 });
 
 test("Ctrl+Shift+C reaches the program when nothing is selected", () => {

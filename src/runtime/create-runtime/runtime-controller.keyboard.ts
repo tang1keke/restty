@@ -17,6 +17,7 @@ type CreateRuntimeControllerKeyboardOptions = {
   writeState: (patch: Partial<RuntimeControllerSharedState>) => void;
   getCanvas: () => HTMLCanvasElement;
   copySelectionToClipboard: () => Promise<boolean>;
+  pasteFromClipboard: () => Promise<boolean>;
   KITTY_FLAG_REPORT_EVENTS: number;
 };
 
@@ -164,6 +165,11 @@ export function attachRuntimeControllerKeyboardEvents(
         return;
       }
       event.preventDefault();
+      // These shortcuts never belong to the program, and no input is there to receive a paste.
+      if (shiftRequired) {
+        void options.pasteFromClipboard();
+        return;
+      }
     }
 
     const seq = encodeKeyEvent(event);

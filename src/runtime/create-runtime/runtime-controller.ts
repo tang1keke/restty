@@ -74,6 +74,7 @@ export function createRuntimeController(options: RuntimeControllerOptions): Runt
       writeState: state.writeState,
       getCanvas: state.getCanvas,
       copySelectionToClipboard,
+      pasteFromClipboard,
       KITTY_FLAG_REPORT_EVENTS: platform.KITTY_FLAG_REPORT_EVENTS,
     });
   }
