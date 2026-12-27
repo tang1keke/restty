@@ -244,4 +244,5 @@ export function tickWebGPU(deps: RuntimeTickDeps, state: WebGPUState) {
     stageTargets,
     compiledWebGPUStages,
   });
+  deps.onFrame?.(canvas);
 }

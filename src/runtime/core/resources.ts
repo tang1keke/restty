@@ -56,4 +56,9 @@ export type ResttyRuntimeCallbacks = {
   onDesktopNotification?: (notification: DesktopNotification) => void;
   /** Terminal search state changed. */
   onSearchState?: (state: ResttySearchState) => void;
+  /**
+   * A frame was drawn. Its pixels can be read from the canvas until the callback returns.
+   * The canvas changes when the renderer does.
+   */
+  onFrame?: (canvas: HTMLCanvasElement) => void;
 };

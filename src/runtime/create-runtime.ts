@@ -949,6 +949,7 @@ export function createResttyRuntime(options: ResttyRuntimeConfig): ResttyRuntime
     get opacity() {
       return opacity;
     },
+    onFrame: callbacks?.onFrame,
     reportTermSize,
     resolveCursorPosition,
     reportCursor,

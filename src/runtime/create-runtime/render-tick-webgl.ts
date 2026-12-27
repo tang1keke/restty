@@ -12,4 +12,5 @@ export function tickWebGL(deps: WebGLTickDeps, state: WebGLState) {
   populateWebGLSceneData(ctx);
   populateWebGLOverlays(ctx);
   renderWebGLGlyphPipeline(ctx);
+  deps.onFrame?.(deps.canvas);
 }
